@@ -1,0 +1,433 @@
+const W=218,H=202,STEP=248
+const key='oc:studio:1'
+const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
+export function pairing(a,b){
+  if(!a||!b||a.camera===b.camera||a.mount!==b.mount)return null
+  const [body,lens]=a.camera?[a,b]:[b,a]
+  if(lens.format!==body.format&&!(lens.format==='全画幅'&&body.format==='APS-C'))return null
+  return [body.id,lens.id]
+}
+export function total(a,b,s){
+  const left=a.offers[s],right=b.offers[s]
+  return left?.cents && right?.cents && !left.stale && !right.stale?left.cents+right.cents:null
+}
+export function layout(nodes,find){
+  const mounts=[...new Set(nodes.map(n=>find(n.id).mount))]
+  let top=0
+  for(const m of mounts){
+    const group=nodes.filter(n=>find(n.id).mount===m)
+    const columns=[true,false].map(type=>group.filter(n=>find(n.id).camera===type))
+    const count=Math.max(...columns.map(c=>c.length))
+    columns.forEach((col,i)=>col.forEach((n,j)=>{
+      n.x=i*424
+      n.y=top+(j+(count-col.length)/2)*STEP
+    }))
+    top+=count*STEP+32
+  }
+}
+// Store one layout. On narrow screens the camera-to-lens axis runs downward.
+export const screenPoint=(n,vertical)=>vertical?{x:n.y,y:n.x*.78}:{x:n.x,y:n.y}
+export const boardPoint=(n,vertical)=>vertical?{x:n.y/.78,y:n.x}:n
+function curve(a,b,vertical){
+  if(vertical){
+    const dy=Math.max(48,Math.abs(a.y-b.y)*.55)
+    if(b.y<a.y+28){
+      const x=(a.x+b.x)/2+(Math.abs(a.x-b.x)<W+36?W*.8:0)
+      return `M${a.x} ${a.y} C${a.x} ${a.y+82} ${x} ${a.y+82} ${x} ${a.y} V${b.y} C${x} ${b.y-82} ${b.x} ${b.y-82} ${b.x} ${b.y}`
+    }
+    return `M${a.x} ${a.y} C${a.x} ${a.y+dy} ${b.x} ${b.y-dy} ${b.x} ${b.y}`
+  }
+  const reach=Math.max(72,Math.abs(a.x-b.x)*.54)
+  if(b.x<a.x+36){
+    const y=(a.y+b.y)/2+(Math.abs(a.y-b.y)<H+36?H*.8:0)
+    return `M${a.x} ${a.y} C${a.x+88} ${a.y} ${a.x+88} ${y} ${a.x} ${y} H${b.x} C${b.x-88} ${y} ${b.x-88} ${b.y} ${b.x} ${b.y}`
+  }
+  return `M${a.x} ${a.y} C${a.x+reach} ${a.y} ${b.x-reach} ${b.y} ${b.x} ${b.y}`
+}
+export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,detail,notify,match,search}){
+  const $=s=>root.querySelector(s)
+  const control=(cmd,label,pic,text='')=>`<button data-cmd="${cmd}" title="${label}" aria-label="${label}">${icon(pic)}${text}</button>`
+  root.innerHTML=`<aside class="shelf">
+    <div class="shelfTitle">添加器材 ${control('hide','收起器材','close')}</div>
+    <div class="types"><button data-kind="body">${icon('camera')}机身</button><button data-kind="lens">${icon('lens')}镜头</button></div>
+    <div class="shelfSelect"><select aria-label="品牌"></select><select aria-label="系列"></select></div>
+    <div class="shelfMounts"></div><div class="inventory"></div>
+    </aside>
+    <button class="scrim" aria-label="关闭器材栏" data-cmd="hide"></button>
+    <div class="work">
+      <div class="bar">
+        ${control('show','添加器材','plus','添加器材')}
+        <h2>搭配画板</h2><small class="count"></small>
+        <div class="commands">${control('undo','撤销','undo')}${control('redo','重做','redo')}${control('arrange','自动排列','arrange','自动排列')}</div>
+      </div>
+      <div class="canvas" aria-label="器材画板">
+        <div class="world"><svg class="wires" aria-hidden="true"></svg><div class="nodes"></div></div>
+        <div class="hint" role="status"></div>
+        <div class="zoom">${control('out','缩小','minus')}<button data-cmd="reset" title="恢复 100%">100%</button>${control('in','放大','plus')}${control('fit','适应画板','focus')}</div>
+      </div>
+      <div class="bill" aria-live="polite"></div>
+    </div>`
+  const canvas=$('.canvas'),world=$('.world'),nodes=$('.nodes'),wires=$('.wires')
+  const [brand,series]=root.querySelectorAll('.shelfSelect select')
+  brand.onchange=()=>{series.value='';mount='';inventory()}
+  series.onchange=()=>{mount='';inventory()}
+  world.style.setProperty('--w',W+'px')
+  world.style.setProperty('--h',H+'px')
+  const undo=[],redo=[]
+  let list=[],demo=true,kind='body',mount='',pending='',drag=null,graph,view={x:0,y:0,k:1}
+  let vertical=false
+  const node=id=>graph.nodes.find(n=>n.id===id)
+  const element=id=>nodes.querySelector('[data-node="'+id+'"]')
+  const open=()=>!root.hidden
+  const save=()=>localStorage.setItem(key,JSON.stringify(graph))
+  function restore(){
+    try {
+      const g=JSON.parse(localStorage.getItem(key))
+      if(g && Array.isArray(g.nodes) && g.nodes.every(n=>find(n.id)&&Number.isFinite(n.x)&&Number.isFinite(n.y))){
+        graph=g
+        g.links=g.links.filter(([a,b])=>node(a)&&node(b)&&pairing(find(a),find(b)))
+        return
+      }
+    } catch {}
+    const old=JSON.parse(localStorage.getItem('oc:kit')||'{}')
+    const body=find(old.body)??list.find(p=>p.camera)
+    const lenses=list.filter(p=>pairing(body,p))
+      .sort((a,b)=>Number(b.id===old.lens)-Number(a.id===old.lens)).slice(0,2)
+    graph={nodes:[body,...lenses].map(p=>({id:p.id})),links:lenses.map(l=>[body.id,l.id]),active:Math.max(0,lenses.findIndex(l=>l.id===old.lens))}
+    layout(graph.nodes,find)
+    save()
+  }
+  function checkpoint(){
+    undo.push(JSON.stringify(graph))
+    if(undo.length>50)undo.shift()
+    redo.length=0
+  }
+  function step(from,to){
+    if(!from.length)return
+    to.push(JSON.stringify(graph))
+    graph=JSON.parse(from.pop())
+    draw()
+    fit()
+  }
+  function options(select,items,key,title){
+    const values=new Set(items.map(p=>p[key]))
+    const selected=select.value
+    select.replaceChildren(new Option(title,''),...[...values].map(v=>new Option(v,v)))
+    if(values.has(selected))select.value=selected
+  }
+  function inventory(){
+    const pool=list.filter(p=>p.camera===(kind==='body')&&match(p,search.value))
+    options(brand,pool,'brand','全部品牌')
+    const branded=pool.filter(p=>!brand.value||brand.value===p.brand)
+    series.disabled=!brand.value
+    options(series,brand.value?branded:[],'series','全部系列')
+    const family=branded.filter(p=>!series.value||series.value===p.series)
+    const mounts=new Set(family.map(p=>p.mount))
+    if(!mounts.has(mount))mount=''
+    root.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('chosen',b.dataset.kind===kind))
+    $('.shelfMounts').innerHTML=['',...mounts].map(m=>`<button data-filter="${m}" data-mount="${m}" aria-pressed="${m===mount}">${m||'全部'}</button>`).join('')
+    $('.inventory').innerHTML=family.filter(p=>!mount||p.mount===mount).map(p=>{
+      const on=node(p.id)
+      const label=(on?'定位 ':'添加 ')+nameOf(p)
+      return `<div class="item" data-mount="${p.mount}">
+        <button class="inspect" data-detail="${p.id}" draggable="true" title="拖入画板或点击查看详情">
+          <div class="photo">${photo(p)}${corner(p)}</div>
+          <span>${nameOf(p)}<small>${p.year?p.year+' · ':''}${price(p.price)}</small></span>
+        </button>
+        <button class="add ${on?'added':''}" aria-label="${label}" title="${label}" data-add="${p.id}">${icon(on?'check':'plus')}</button></div>`
+    }).join('')||'<p>没有匹配的器材</p>'
+  }
+  function bill(){
+    const {links,active}=graph
+    $('.count').textContent=graph.nodes.length+' 件器材 · '+links.length+' 组搭配'
+    const hint=demo?'演示数据':'套装合计'
+    if(!links.length){
+      $('.bill').innerHTML='<small>连接机身和镜头后查看套装价格</small>'
+      return
+    }
+    const [a,b]=links[active].map(find)
+    $('.bill').innerHTML=`<div class="pairName"><small>当前搭配 · ${hint}</small>
+      <select aria-label="切换搭配">${links.map(([c,l],i)=>`<option value="${i}" ${i===active?'selected':''}>${find(c).model} ＋ ${find(l).model}</option>`).join('')}</select></div>
+      <div class="totals">${['tb','jd'].map(s=>`<span>${shop(s)}<strong>${price(total(a,b,s))}</strong></span>`).join('')}</div>
+      ${control('unlink','断开当前连线','unlink')}`
+    $('.bill select').onchange=e=>selectLink(Number(e.target.value))
+  }
+  function port(n){
+    const {x,y}=screenPoint(n,vertical)
+    const camera=find(n.id).camera
+    return vertical?{x:x+W/2,y:y+(camera?H:0)}:{x:x+(camera?W:0),y:y+H/2}
+  }
+  function lines(pointer){
+    wires.innerHTML=graph.links.map(([a,b],i)=>{
+      const d=curve(port(node(a)),port(node(b)),vertical)
+      return `<g data-edge="${i}" data-mount="${find(a).mount}" class="${graph.active===i?'current':''}"><path d="${d}"/><path class="hit" d="${d}"/></g>`
+    }).join('')
+    if(pending&&pointer){
+      const p=find(pending),start=port(node(pending))
+      wires.innerHTML+=`<path class="draft" data-mount="${p.mount}" d="${p.camera?curve(start,pointer,vertical):curve(pointer,start,vertical)}"/>`
+    }
+  }
+  function highlight(){
+    for(const n of graph.nodes){
+      const el=element(n.id)
+      el.classList.toggle('linked',!pending&&!!graph.links[graph.active]?.includes(n.id))
+      el.classList.toggle('source',pending===n.id)
+      el.classList.toggle('target',!!pending&&!!pairing(find(pending),find(n.id)))
+    }
+    $('.hint').textContent=pending?'选择兼容的'+(find(pending).camera?'镜头':'机身')+' · 点击空白处取消':graph.nodes.length?'拖动节点 · 连接同色端口搭配':'从器材栏添加机身或镜头'
+    $('.hint').classList.toggle('connecting',!!pending)
+  }
+  function selectLink(i){
+    graph.active=i
+    pending=''
+    highlight()
+    bill()
+    lines()
+    save()
+  }
+  function draw(){
+    pending=''
+    graph.active=clamp(graph.active,0,Math.max(graph.links.length-1,0))
+    nodes.innerHTML=graph.nodes.map(n=>{
+      const p=find(n.id)
+      const {x,y}=screenPoint(n,vertical)
+      return `<div class="node ${p.camera?'camera':'lens'}" data-node="${n.id}" data-mount="${p.mount}" style="left:${x}px;top:${y}px">
+        <button class="piece" data-inspect="${p.id}" aria-label="查看 ${nameOf(p)}">
+          <div class="photo">${photo(p)}${corner(p)}</div>
+          <div class="pieceLabel"><b>${nameOf(p)}</b><strong>${price(p.price)}</strong></div>
+        </button>
+        <button class="remove" data-remove-node="${p.id}" aria-label="移除 ${nameOf(p)}">${icon('close')}</button>
+        <button class="port" data-port="${n.id}" title="点击或拖动连线" aria-label="连接 ${nameOf(p)}"></button>
+      </div>`
+    }).join('')
+    $('[data-cmd="undo"]').disabled=!undo.length
+    $('[data-cmd="redo"]').disabled=!redo.length
+    inventory()
+    selectLink(graph.active)
+    paint()
+  }
+  function paint(){
+    const {x,y,k}=view
+    world.style.transform=`translate(${x}px,${y}px) scale(${k})`
+    canvas.style.backgroundSize=clamp(k*22,12,44)+'px '+clamp(k*22,12,44)+'px'
+    canvas.style.backgroundPosition=x+'px '+y+'px'
+    $('[data-cmd="reset"]').textContent=Math.round(k*100)+'%'
+  }
+  function fit(){
+    const portrait=canvas.clientWidth<600&&canvas.clientHeight>380
+    if(vertical!==portrait){
+      vertical=portrait
+      canvas.classList.toggle('vertical',vertical)
+      draw()
+    }
+    if(!graph.nodes.length)return
+    const points=graph.nodes.map(n=>screenPoint(n,vertical))
+    const xs=points.map(n=>n.x),ys=points.map(n=>n.y)
+    const x=Math.min(...xs),y=Math.min(...ys)
+    const w=Math.max(...xs)+W-x,h=Math.max(...ys)+H-y
+    const k=clamp(Math.min((canvas.clientWidth-(vertical?32:54))/w,Math.max(canvas.clientHeight-124,canvas.clientHeight*.62)/h),.055,1.15)
+    view={x:(canvas.clientWidth-w*k)/2-x*k,y:(canvas.clientHeight-h*k)/2-y*k-6,k}
+    paint()
+  }
+  function zoom(k,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+    k=clamp(k,.055,2.2)
+    view={x:x-(x-view.x)*k/view.k,y:y-(y-view.y)*k/view.k,k}
+    paint()
+  }
+  function position(e){
+    const r=canvas.getBoundingClientRect()
+    return {x:(e.clientX-r.left-view.x)/view.k,y:(e.clientY-r.top-view.y)/view.k}
+  }
+  function add(p,point){
+    root.classList.remove('showShelf')
+    if(!node(p.id)){
+      checkpoint()
+      const n={id:p.id,...(point?boardPoint({x:point.x-W/2,y:point.y-H/2},vertical):{x:p.camera?0:424,y:0})}
+      if(!point){
+        const mates=graph.nodes.filter(other=>pairing(find(other.id),p))
+        if(mates.length)n.y=mates[0].y
+        while(graph.nodes.some(o=>Math.abs(o.x-n.x)<280&&Math.abs(o.y-n.y)<W+10))n.y+=STEP
+      }
+      graph.nodes.push(n)
+      draw()
+      if(!point)fit()
+    }else{
+      const n=screenPoint(node(p.id),vertical)
+      view.k=Math.max(.85,view.k)
+      view.x=canvas.clientWidth/2-(n.x+W/2)*view.k
+      view.y=canvas.clientHeight/2-(n.y+H/2)*view.k
+      paint()
+    }
+    const el=element(p.id)
+    el.classList.remove('located')
+    void el.offsetWidth
+    el.classList.add('located')
+    if(!point){
+      kind=p.camera?'lens':'body'
+      brand.value=series.value=''
+      mount=p.mount
+      search.value=''
+      inventory()
+    }
+  }
+  function connect(id){
+    if(!pending||id===pending){
+      pending=pending?'':id
+      highlight()
+      lines()
+      return
+    }
+    const link=pairing(find(pending),find(id))
+    if(!link){
+      notify(find(pending).camera===find(id).camera?'请选择一台机身和一支镜头':'卡口或画幅不匹配')
+      pending=''
+      highlight()
+      lines()
+      return
+    }
+    const existing=graph.links.findIndex(([a,b])=>a===link[0]&&b===link[1])
+    if(existing>=0)return selectLink(existing)
+    checkpoint()
+    graph.active=graph.links.push(link)-1
+    draw()
+  }
+  const actions={
+    in:()=>zoom(view.k*1.2),out:()=>zoom(view.k/1.2),reset:()=>zoom(1),fit,
+    show:()=>root.classList.add('showShelf'),hide:()=>root.classList.remove('showShelf'),
+    undo:()=>step(undo,redo),redo:()=>step(redo,undo),
+    arrange:()=>{checkpoint();layout(graph.nodes,find);draw();fit()},
+    unlink:()=>{if(graph.links.length){checkpoint();graph.links.splice(graph.active,1);draw()}}
+  }
+  root.addEventListener('click',e=>{
+    const btn=e.target.closest('button')
+    if(!btn)return
+    const d=btn.dataset
+    if(d.cmd)return actions[d.cmd]()
+    if(d.kind){kind=d.kind;brand.value=series.value='';inventory()}
+    if('filter' in d){mount=d.filter;inventory()}
+    if(d.add)return add(find(d.add))
+    if(d.removeNode){
+      checkpoint()
+      const selected=graph.links[graph.active]
+      graph.nodes=graph.nodes.filter(n=>n.id!==d.removeNode)
+      graph.links=graph.links.filter(link=>!link.includes(d.removeNode))
+      graph.active=Math.max(0,graph.links.indexOf(selected))
+      draw()
+    }
+    // Pointer gestures are handled on pointerup. Keep native keyboard clicks usable.
+    if(e.detail===0){
+      if(d.port)connect(d.port)
+      if(d.inspect)pending?connect(d.inspect):detail(find(d.inspect),btn)
+    }
+  })
+  canvas.onwheel=e=>{
+    e.preventDefault()
+    if(drag)return
+    const r=canvas.getBoundingClientRect()
+    zoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)
+  }
+  $('.inventory').ondragstart=e=>{
+    const btn=e.target.closest('[data-detail]')
+    if(!btn)return
+    e.dataTransfer.setData('application/x-oc-product',btn.dataset.detail)
+    e.dataTransfer.effectAllowed='copy'
+  }
+  canvas.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-oc-product'))e.preventDefault()}
+  canvas.ondrop=e=>{
+    e.preventDefault()
+    const p=find(e.dataTransfer.getData('application/x-oc-product'))
+    if(p)add(p,position(e))
+  }
+  canvas.ondragstart=e=>e.preventDefault()
+  canvas.onpointerdown=e=>{
+    if(drag||e.button!==0||e.target.closest('.zoom,.remove'))return
+    const el=e.target.closest('[data-node]')
+    const id=el?.dataset.node
+    const handle=e.target.closest('[data-port]')
+    const edge=e.target.closest('[data-edge]')
+    const mode=handle?'wire':el?'move':edge?'edge':'pan'
+    drag={mode,id,el,pointer:e.pointerId,x:e.clientX,y:e.clientY,initial:{...(el?node(id):view)},edge:edge?.dataset.edge}
+    canvas.setPointerCapture(e.pointerId)
+  }
+  canvas.onpointermove=e=>{
+    if(!drag||drag.pointer!==e.pointerId)return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(!drag.moved){
+      if(Math.hypot(dx,dy)<4)return
+      drag.moved=true
+      if(drag.mode==='move'){
+        checkpoint()
+        drag.el.classList.add('moving')
+      }
+      pending=drag.mode==='wire'?drag.id:''
+      highlight()
+    }
+    const {initial,mode,id,el}=drag
+    if(mode==='pan'){
+      view.x=initial.x+dx
+      view.y=initial.y+dy
+      paint()
+    }
+    if(mode==='move'){
+      const n=node(id)
+      const delta=boardPoint({x:dx/view.k,y:dy/view.k},vertical)
+      n.x=Math.round(initial.x+delta.x)
+      n.y=Math.round(initial.y+delta.y)
+      const {x,y}=screenPoint(n,vertical)
+      el.style.left=x+'px'
+      el.style.top=y+'px'
+      lines()
+    }
+    if(mode==='wire')lines(position(e))
+  }
+  function finish(e){
+    if(drag?.pointer!==e.pointerId)return
+    const {mode,id,el,moved,edge}=drag
+    drag=null
+    el?.classList.remove('moving')
+    if(e.type==='pointerup'){
+      if(mode==='wire'&&moved){
+        const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-node]')
+        if(target)return connect(target.dataset.node)
+      }else if(!moved){
+        if(mode==='wire'||(mode==='move'&&pending))return connect(id)
+        if(mode==='move')return detail(find(id),el)
+        if(mode==='edge')return selectLink(Number(edge))
+      }
+    }
+    if(mode==='move'&&moved){
+      $('[data-cmd="undo"]').disabled=false
+      $('[data-cmd="redo"]').disabled=true
+    }
+    selectLink(graph.active)
+  }
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish
+  document.addEventListener('keydown',e=>{
+    if(!open()||drag||document.querySelector('dialog[open]')||e.target.matches('input,select'))return
+    if(e.key==='Escape'){actions.hide();selectLink(graph.active)}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+      e.preventDefault()
+      if(e.shiftKey)actions.redo()
+      else actions.undo()
+    }
+  })
+  new ResizeObserver(()=>{if(open()&&graph)fit()}).observe(canvas)
+  return {
+    add,has:id=>!!node(id),
+    enter(){actions.hide();draw();fit()},
+    search(){
+      actions.show()
+      brand.value=series.value=''
+      mount=''
+      const matches=list.filter(p=>match(p,search.value))
+      if(matches.length&&!matches.some(p=>p.camera===(kind==='body')))kind=matches[0].camera?'body':'lens'
+      inventory()
+    },
+    refresh(products,isDemo){
+      list=products
+      demo=isDemo
+      if(!graph)restore()
+      if(open()&&!drag&&!pending)draw()
+    }
+  }
+}

@@ -4,6 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenCamera · 相机与镜头选购</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg?v=2"><link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/studio.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -32,14 +33,28 @@
         <button id="filters" data-action="filter"><i data-icon="filter"></i>筛选</button>
         <label class="sort"><select id="sort" aria-label="排序">
           <option value="default">综合推荐</option><option value="cheap">价格升序</option><option value="costly">价格降序</option><option value="drop">降幅最大</option>
+          <option value="newest">上市最新</option><option value="oldest">上市最早</option>
         </select><i data-icon="down"></i></label>
       </div>
     </div>
-    <div class="brands" id="brands"></div>
+    <div class="brands" id="brands" role="group" aria-label="品牌"></div>
+    <div id="series" role="group" aria-label="系列"></div>
+    <div class="catalogMeta">
+      <span id="resultCount" role="status"></span>
+      <div id="archive">
+        <label class="sort"><select id="era" aria-label="机型年代">
+          <option value="">全部年代</option><option value="recent">2021 年起</option>
+          <option value="history">2020 年及以前</option><option value="early">2015 年及以前</option>
+        </select><i data-icon="down"></i></label>
+        <label><input type="checkbox" id="retired">已确认停产</label>
+      </div>
+    </div>
     <div id="criteria"></div>
     <div id="grid" aria-live="polite"></div>
+    <button id="more" data-action="more" hidden>加载更多</button>
   </section>
 </main>
+<section id="studio" aria-label="搭配室" hidden></section>
 <dialog id="modal" aria-labelledby="title"></dialog>
 <div id="toast" role="status"></div>
 </body>

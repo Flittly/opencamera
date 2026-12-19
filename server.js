@@ -48,7 +48,7 @@ createServer(async (req,res)=>{
       return json({demo,now,offers:store.history(id,days,now,true)})
     }
     const file = path==='/'?'/index.html':path
-    if (!/^\/(index\.html|style\.css|app\.js|assets\/[a-z0-9]+\.(jpg|png|svg))$/.test(file)) {
+    if (!/^\/(index\.html|style\.css|studio\.css|app\.js|studio\.js|assets\/[a-z0-9]+\.(jpg|png|svg))$/.test(file)) {
       return json({},404)
     }
     const content = await readFile('public'+file)

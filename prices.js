@@ -10,7 +10,8 @@ export function makeListings(mapping, demo) {
   for (const id of Object.keys(mapping)) {
     if (!catalog.some(p=>p.id === id)) throw Error('未知器材 '+id)
   }
-  for (const {id} of catalog) {
+  for (const {id,base} of catalog) {
+    if (demo && !base) continue
     for (const source of sources) {
       const external = demo ? id : mapping[id]?.[source]
       if (!external) continue
@@ -26,6 +27,7 @@ export function makeListings(mapping, demo) {
 }
 
 export function openStore(file, listings, ttl) {
+  const byProduct = Map.groupBy(listings,l=>l.id)
   const db = new DatabaseSync(file)
   db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS quotes(
@@ -43,7 +45,7 @@ export function openStore(file, listings, ttl) {
   function history(id,days,now,detail=false) {
     const start = Date.parse(dateKey(now)+'T00:00:00+08:00')-(days-1)*day
     const offers = {}
-    for (const l of listings.filter(p=>p.id===id)) {
+    for (const l of byProduct.get(id)??[]) {
       const rows = (detail?raw:latestByDay).all(id,l.source,l.external,start)
       if (!rows.length) continue
       const {cents,at} = rows.at(-1)
@@ -56,6 +58,7 @@ export function openStore(file, listings, ttl) {
   }
 
   function products(now) {
+    const dates = Array.from({length:30},(_,i)=>dateKey(now-(29-i)*day))
     return catalog.map(({base,...p})=>{
       const offers = history(p.id,30,now)
       const valid = Object.values(offers).filter(o=>!o.stale)
@@ -65,9 +68,9 @@ export function openStore(file, listings, ttl) {
         for (const [k,v] of Object.entries(o.daily)) daily[k]=Math.min(daily[k]??Infinity,v)
         delete o.daily
       }
-      const week = daily[dateKey(now-7*day)]
+      const week = daily[dates.at(-8)]
       const change = price && week ? (price-week)/week*100 : null
-      const trend = Array.from({length:30},(_,i)=>daily[dateKey(now-(29-i)*day)]??null)
+      const trend = dates.map(date=>daily[date]??null)
       return {...p,price,change,trend,offers}
     })
   }
@@ -77,7 +80,8 @@ export function openStore(file, listings, ttl) {
     db.exec('BEGIN')
     for (const [index,p] of catalog.entries()) {
       const direction = [-1,-1,1,-1,1,-1][index%6]
-      for (const l of listings.filter(l=>l.id===p.id)) {
+      if (!p.base) continue
+      for (const l of byProduct.get(p.id)??[]) {
         const extra = (l.source==='jd') !== (index%3===1) ? Math.floor(p.base*.025) : 0
         for (let i=89;i>=0;i--) {
           const at = today-i*day

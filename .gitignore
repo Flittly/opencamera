@@ -7,3 +7,5 @@ listings.json
 data/
 node_modules/
 *.log
+.workbuddy/
+searched-images/
