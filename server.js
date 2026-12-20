@@ -30,7 +30,7 @@ if (demo) {
   setInterval(()=>store.seed(Date.now()),60000*15)
 } else sources.forEach(s=>poll(s))
 
-const mime = {html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml'}
+const mime = {html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',webp:'image/webp'}
 createServer(async (req,res)=>{
   const json = (data,status=200) => {
     res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
@@ -48,7 +48,7 @@ createServer(async (req,res)=>{
       return json({demo,now,offers:store.history(id,days,now,true)})
     }
     const file = path==='/'?'/index.html':path
-    if (!/^\/(index\.html|style\.css|studio\.css|app\.js|studio\.js|assets\/[a-z0-9]+\.(jpg|png|svg))$/.test(file)) {
+    if (!/^\/(index\.html|style\.css|studio\.css|app\.js|studio\.js|tiers\.(js|css)|assets\/[a-z0-9]+\.(jpg|png|svg)|assets\/series\/[a-z0-9-]+\.webp)$/.test(file)) {
       return json({},404)
     }
     const content = await readFile('public'+file)

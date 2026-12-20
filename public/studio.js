@@ -1,4 +1,6 @@
-const W=218,H=202,STEP=248
+export const nodeSize={width:218,height:228}
+const {width:W,height:H}=nodeSize
+const STEP=248,VERTICAL_SCALE=.78
 const key='oc:studio:1'
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
 export function pairing(a,b){
@@ -26,8 +28,8 @@ export function layout(nodes,find){
   }
 }
 // Store one layout. On narrow screens the camera-to-lens axis runs downward.
-export const screenPoint=(n,vertical)=>vertical?{x:n.y,y:n.x*.78}:{x:n.x,y:n.y}
-export const boardPoint=(n,vertical)=>vertical?{x:n.y/.78,y:n.x}:n
+export const screenPoint=(n,vertical)=>vertical?{x:n.y,y:n.x*VERTICAL_SCALE}:{x:n.x,y:n.y}
+export const boardPoint=(n,vertical)=>vertical?{x:n.y/VERTICAL_SCALE,y:n.x}:n
 function curve(a,b,vertical){
   if(vertical){
     const dy=Math.max(48,Math.abs(a.y-b.y)*.55)
@@ -44,7 +46,7 @@ function curve(a,b,vertical){
   }
   return `M${a.x} ${a.y} C${a.x+reach} ${a.y} ${b.x-reach} ${b.y} ${b.x} ${b.y}`
 }
-export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,detail,notify,match,search}){
+export function createStudio({root,icon,price,shop,nameOf,find,studioCard,detail,notify,match,search}){
   const $=s=>root.querySelector(s)
   const control=(cmd,label,pic,text='')=>`<button data-cmd="${cmd}" title="${label}" aria-label="${label}">${icon(pic)}${text}</button>`
   root.innerHTML=`<aside class="shelf">
@@ -107,6 +109,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
     to.push(JSON.stringify(graph))
     graph=JSON.parse(from.pop())
     draw()
+    inventory()
     fit()
   }
   function options(select,items,key,title){
@@ -129,11 +132,8 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
     $('.inventory').innerHTML=family.filter(p=>!mount||p.mount===mount).map(p=>{
       const on=node(p.id)
       const label=(on?'定位 ':'添加 ')+nameOf(p)
-      return `<div class="item" data-mount="${p.mount}">
-        <button class="inspect" data-detail="${p.id}" draggable="true" title="拖入画板或点击查看详情">
-          <div class="photo">${photo(p)}${corner(p)}</div>
-          <span>${nameOf(p)}<small>${p.year?p.year+' · ':''}${price(p.price)}</small></span>
-        </button>
+      return `<div class="item" draggable="true" data-item="${p.id}" data-mount="${p.mount}">
+        ${studioCard(p,'stock')}
         <button class="add ${on?'added':''}" aria-label="${label}" title="${label}" data-add="${p.id}">${icon(on?'check':'plus')}</button></div>`
     }).join('')||'<p>没有匹配的器材</p>'
   }
@@ -192,17 +192,13 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
       const p=find(n.id)
       const {x,y}=screenPoint(n,vertical)
       return `<div class="node ${p.camera?'camera':'lens'}" data-node="${n.id}" data-mount="${p.mount}" style="left:${x}px;top:${y}px">
-        <button class="piece" data-inspect="${p.id}" aria-label="查看 ${nameOf(p)}">
-          <div class="photo">${photo(p)}${corner(p)}</div>
-          <div class="pieceLabel"><b>${nameOf(p)}</b><strong>${price(p.price)}</strong></div>
-        </button>
+        ${studioCard(p,'piece')}
         <button class="remove" data-remove-node="${p.id}" aria-label="移除 ${nameOf(p)}">${icon('close')}</button>
         <button class="port" data-port="${n.id}" title="点击或拖动连线" aria-label="连接 ${nameOf(p)}"></button>
       </div>`
     }).join('')
     $('[data-cmd="undo"]').disabled=!undo.length
     $('[data-cmd="redo"]').disabled=!redo.length
-    inventory()
     selectLink(graph.active)
     paint()
   }
@@ -246,11 +242,12 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
       if(!point){
         const mates=graph.nodes.filter(other=>pairing(find(other.id),p))
         if(mates.length)n.y=mates[0].y
-        while(graph.nodes.some(o=>Math.abs(o.x-n.x)<280&&Math.abs(o.y-n.y)<W+10))n.y+=STEP
+        while(graph.nodes.some(o=>Math.abs(o.x-n.x)<(H+10)/VERTICAL_SCALE&&Math.abs(o.y-n.y)<Math.max(W,H)+10))n.y+=STEP
       }
       graph.nodes.push(n)
       draw()
-      if(!point)fit()
+      if(point)inventory()
+      else fit()
     }else{
       const n=screenPoint(node(p.id),vertical)
       view.k=Math.max(.85,view.k)
@@ -313,6 +310,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
       graph.links=graph.links.filter(link=>!link.includes(d.removeNode))
       graph.active=Math.max(0,graph.links.indexOf(selected))
       draw()
+      inventory()
     }
     // Pointer gestures are handled on pointerup. Keep native keyboard clicks usable.
     if(e.detail===0){
@@ -327,9 +325,9 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
     zoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)
   }
   $('.inventory').ondragstart=e=>{
-    const btn=e.target.closest('[data-detail]')
-    if(!btn)return
-    e.dataTransfer.setData('application/x-oc-product',btn.dataset.detail)
+    const item=e.target.closest('[data-item]')
+    if(!item)return
+    e.dataTransfer.setData('application/x-oc-product',item.dataset.item)
     e.dataTransfer.effectAllowed='copy'
   }
   canvas.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-oc-product'))e.preventDefault()}
@@ -340,7 +338,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
   }
   canvas.ondragstart=e=>e.preventDefault()
   canvas.onpointerdown=e=>{
-    if(drag||e.button!==0||e.target.closest('.zoom,.remove'))return
+    if(drag||e.button!==0||e.target.closest('.zoom,.remove,[data-flip]'))return
     const el=e.target.closest('[data-node]')
     const id=el?.dataset.node
     const handle=e.target.closest('[data-port]')
@@ -414,7 +412,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
   new ResizeObserver(()=>{if(open()&&graph)fit()}).observe(canvas)
   return {
     add,has:id=>!!node(id),
-    enter(){actions.hide();draw();fit()},
+    enter(){actions.hide();draw();inventory();fit()},
     search(){
       actions.show()
       brand.value=series.value=''
@@ -427,7 +425,10 @@ export function createStudio({root,icon,price,shop,nameOf,find,photo,corner,deta
       list=products
       demo=isDemo
       if(!graph)restore()
-      if(open()&&!drag&&!pending)draw()
+      if(open()&&!drag&&!pending){
+        draw()
+        inventory()
+      }
     }
   }
 }

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { catalog } from './catalog.js'
 import { makeListings, openStore } from './prices.js'
 import { pairing } from './public/studio.js'
@@ -28,6 +29,53 @@ test('each camera brand covers multiple series and earlier generations',()=>{
   for(const p of bodies){
     assert(p.series && p.kind && p.format && p.spec,p.id)
     assert(lenses.some(l=>pairing(p,l)),p.id)
+  }
+})
+
+test('card profiles distinguish model announcements from local sale dates',()=>{
+  const highlights=new Set()
+  for(const p of bodies){
+    assert.match(p.announced,/^\d{4}-(0[1-9]|1[0-2])$/,p.id)
+    assert(p.announced.slice(0,p.date.length)<=p.date,p.id)
+    assert(p.highlight.trim()&&!highlights.has(p.highlight),p.id)
+    highlights.add(p.highlight)
+  }
+  assert.equal(byId.get('a74').announced,'2021-10')
+  assert.equal(byId.get('a74').date,'2021-12-17')
+  assert.equal(byId.get('x1d').announced,'2016-06')
+})
+
+test('lens cards include release information, optical specifications and individual notes',()=>{
+  const highlights=new Set()
+  for(const p of lenses){
+    assert.match(p.announced,/^\d{4}(-(0[1-9]|1[0-2]))?$/,p.id)
+    assert(p.highlight.trim()&&!highlights.has(p.highlight),p.id)
+    highlights.add(p.highlight)
+    assert.match(p.focalLength,/^\d+(\.\d+)?(–\d+)? mm$/,p.id)
+    assert.equal(p.focalLength.includes('–'),p.spec==='变焦',p.id)
+    assert.match(p.aperture,/^[FT]\d+(\.\d+)?(-\d+(\.\d+)?)?$/,p.id)
+    assert(p.model.includes(p.focalLength.replace('–','-').replace(' ','')+' '+p.aperture),p.id)
+  }
+  assert.equal(byId.get('tt752').focalLength,'7.5 mm')
+  assert.equal(byId.get('rfs1815').aperture,'F3.5-6.3')
+  assert.equal(byId.get('yn1628').focalLength,'18 mm')
+  assert.equal(byId.get('yn5018s').aperture,'F1.8')
+  assert.equal(byId.get('sr7512').aperture,'T1.2')
+  assert.equal(byId.get('ah25m').aperture,'F2.8')
+  assert.equal(byId.get('by2518').announcedBy,true)
+})
+
+test('each body or lens series has a distinct local WebP shared by its models',()=>{
+  const artwork=new Set()
+  for(const [series,models] of Map.groupBy(catalog,p=>p.camera+' '+p.en+' '+p.series)){
+    const {scene}=models[0]
+    assert.match(scene,/^[a-z0-9-]+$/,series)
+    assert(models.every(p=>p.scene===scene),series)
+    const image=readFileSync(new URL('./public/assets/series/'+scene+'.webp',import.meta.url))
+    assert.equal(image.toString('ascii',8,12),'WEBP',series)
+    const content=image.toString('base64')
+    assert(!artwork.has(content),series)
+    artwork.add(content)
   }
 })
 

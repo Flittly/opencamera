@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from './catalog.js'
-import { pairing, total, layout, boardPoint, screenPoint } from './public/studio.js'
+import { pairing, total, layout, boardPoint, screenPoint, nodeSize } from './public/studio.js'
 
 const find=id=>catalog.find(p=>p.id===id)
 test('connections only pair a body with a lens that covers its sensor',()=>{
@@ -43,7 +43,7 @@ test('auto-layout keeps all catalog nodes apart in both orientations',()=>{
       for(const other of nodes){
         if(other===node)continue
         const b=screenPoint(other,vertical)
-        assert(Math.abs(a.x-b.x)>=218 || Math.abs(a.y-b.y)>=202)
+        assert(Math.abs(a.x-b.x)>=nodeSize.width || Math.abs(a.y-b.y)>=nodeSize.height)
       }
     }
   }

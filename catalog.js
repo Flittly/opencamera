@@ -1,4 +1,12 @@
 import cameras from './cameras.json' with { type: 'json' }
+import sonyCanon from './camera-notes/sony-canon.js'
+import nikonFuji from './camera-notes/nikon-fuji.js'
+import others from './camera-notes/others.js'
+import scenes from './camera-notes/scenes.js'
+import lensNotes from './lens-notes/profiles.js'
+import lensScenes from './lens-notes/scenes.js'
+
+const notes = { ...sonyCanon, ...nikonFuji, ...others }
 
 const brands = {
   sony: ['索尼', 'Sony'], canon: ['佳能', 'Canon'], nikon: ['尼康', 'Nikon'],
@@ -302,15 +310,27 @@ const groups = [
 ]
 
 export const catalog = [
-  ...cameras.map(({brand, mp, ...body}) => ({
-    ...body, ...toBrand(brand), camera: true, spec: mp + '万像素',
-    kind: ['F', 'EF', 'K'].includes(body.mount) ? '单反' : body.mount === 'M' ? '旁轴' : '无反',
-    year: Number(body.date.slice(0, 4))
-  })),
-  ...groups.flatMap(g => g.lenses.map(([id, model, series, spec, base]) => ({
-    id, ...toBrand(g.brand), mount: g.mount, model, series, camera: false,
-    format: g.format, spec, base
-  })))
+  ...cameras.map(({brand, mp, ...body}) => {
+    const [announced, highlight] = notes[body.id]
+    return {
+      ...body, ...toBrand(brand), camera: true, spec: mp + '万像素',
+      kind: ['F', 'EF', 'K'].includes(body.mount) ? '单反' : body.mount === 'M' ? '旁轴' : '无反',
+      year: Number(body.date.slice(0, 4)),
+      announced, highlight, scene: scenes[brand][body.series]
+    }
+  }),
+  ...groups.flatMap(g => g.lenses.map(([id, model, series, spec, base]) => {
+    const brand = toBrand(g.brand)
+    const [announced, highlight, announcedBy = false] = lensNotes[id]
+    // Read only the optical pair, leaving mount suffixes and macro ratios out.
+    const [, focal, aperture] = model.match(/(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?)mm ([FT]\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?)/)
+    return {
+      id, ...brand, mount: g.mount, model, series, camera: false,
+      format: g.format, spec, base, announced, announcedBy, highlight,
+      focalLength: focal.replace('-', '–') + ' mm', aperture,
+      scene: lensScenes[brand.en + '|' + series]
+    }
+  }))
 ]
 
 function toBrand (key) {

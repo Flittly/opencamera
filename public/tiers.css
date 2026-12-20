@@ -1,0 +1,121 @@
+/* Prices use a metal finish. The separate mount colour still identifies compatible gear. */
+[data-tier="B"]{--shade:#647184;--metal:#a3b2c6;--glint:#f8fcff;--enamel:#384558}
+[data-tier="A"]{--shade:#1a54a4;--metal:#50a1f3;--glint:#d4f9ff;--enamel:#0e438a}
+[data-tier="S"]{--shade:#6139a9;--metal:#ac79ec;--glint:#fae2ff;--enamel:#49218a}
+[data-tier="SS"]{--shade:#996126;--metal:#e6a538;--glint:#fff8c1;--enamel:#673b14}
+[data-tier="SSS"]{--shade:#51408b;--metal:#a278ec;--glint:#c8faff;--enamel:#22204d}
+:where([data-tier]){
+  --foil:linear-gradient(128deg,var(--shade),var(--metal) 11%,var(--glint) 19%,var(--metal) 31%,var(--shade) 49%,var(--metal) 63%,var(--glint) 79%,var(--metal) 87%,var(--shade));
+}
+[data-tier="SSS"]{
+  --foil:linear-gradient(125deg,#655bc4,#75dfff 10%,#baffec 18%,#9a89fa 27%,#ff96d3 36%,#ffec9e 47%,#92ffea 59%,#799ffd 69%,#f9c2ff 82%,#ffd484 91%,#ff97cc);
+}
+
+/* Paint both faces separately so the rim follows the 3D flip. */
+article:not([data-tier=""]) .card-face,.detail:not([data-tier=""]) :is(.front,.back){
+  border:4px solid transparent;
+  background:linear-gradient(var(--paper,white) 0 0) padding-box,var(--foil) border-box;
+}
+.detail .back:not(.camera-profile){--paper:#16191f}
+article:not([data-tier=""]) .card-face{
+  outline:1px solid color-mix(in srgb,var(--shade) 42%,transparent);
+  outline-offset:-1px;
+  box-shadow:0 3px 0 color-mix(in srgb,var(--shade) 55%,white),0 8px 18px -6px color-mix(in srgb,var(--shade) 36%,transparent);
+}
+article:not([data-tier=""]) .card-face:has(.card:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
+article:not([data-tier=""]) :is(.quote,.profile-actions){
+  border:0;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--metal) 60%,white),transparent) top/100% 1px no-repeat;
+}
+:is([data-tier="S"],[data-tier="SS"],[data-tier="SSS"]) .card-face:after{
+  content:'';position:absolute;pointer-events:none;bottom:0;left:50%;transform:translateX(-50%);
+  width:42px;height:5px;background:var(--foil);
+  clip-path:polygon(0 100%,38% 65%,50% 0,62% 65%,100% 100%);
+}
+[data-tier="SS"] .card-face:after{
+  width:72px;height:7px;
+  clip-path:polygon(0 100%,35% 70%,44% 0,50% 65%,56% 0,65% 70%,100% 100%);
+}
+[data-tier="SSS"] .card-face:after{
+  width:98px;height:9px;
+  clip-path:polygon(0 100%,34% 78%,40% 25%,45% 65%,50% 0,55% 65%,60% 25%,66% 78%,100% 100%);
+}
+
+/* The enamel plate meets the frame at the left edge of each photograph. */
+.tier-mark{
+  --shape:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;
+  min-width:46px;height:29px;padding:0 16px 0 9px;
+  background:var(--foil);clip-path:var(--shape);color:white;
+}
+.tier-mark:before{
+  content:'';position:absolute;inset:2px 3px 2px 0;z-index:-1;clip-path:inherit;
+  background:linear-gradient(140deg,var(--enamel) 12%,var(--shade) 50%,var(--enamel) 53%);
+}
+.tier-mark b{font:italic 900 17px/1 Arial,sans-serif;letter-spacing:-.6px;text-shadow:0 1px 2px #10122a70}
+.tier-mark[data-tier="SS"],.tier-mark[data-tier="SSS"]{color:var(--glint)}
+.photo .tier-mark,.profile-heading .tier-mark{position:absolute;left:0;bottom:4px;pointer-events:none}
+.profile-heading{position:relative}
+.profile-heading .tier-mark{bottom:auto;top:10px}
+.card-back:has(.tier-mark) .profile-heading{padding-top:48px}
+
+/* Keep the lens badge clear of the left-hand connection port. */
+#studio .piece .card-face{border-width:3px}
+#studio .stock .card-face{border-width:2px;box-shadow:0 2px 4px #18273912}
+#studio .card-face .tier-mark{min-width:35px;height:22px;padding:0 12px 0 6px}
+#studio .card-face .tier-mark b{font-size:13px}
+#studio .profile-heading .tier-mark{top:6px}
+#studio .stock .photo .tier-mark{height:17px;min-width:26px;bottom:0;padding:0 10px 0 3px}
+#studio .stock .photo .tier-mark b{font-size:10px}
+#studio .lens .photo .tier-mark{
+  --shape:polygon(10px 0,100% 0,100% 100%,0 100%);
+  left:auto;right:0;padding:0 6px 0 12px;
+}
+#studio .lens .photo .tier-mark:before{inset:2px 0 2px 3px}
+.modalTitle .tier-mark,.tier-list .tier-mark{
+  --shape:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+  min-width:56px;padding-inline:10px;height:26px;
+}
+.modalTitle .tier-mark:before,.tier-list .tier-mark:before{inset:2px 3px}
+.modalTitle .tier-mark{margin:0 auto 0 10px}
+
+.catalogCount,.catalogCount button{display:flex;align-items:center;gap:12px}
+.catalogCount button{gap:4px;color:#535e70}
+.catalogCount button:hover{color:var(--ink);text-decoration:underline}
+.catalogCount svg{width:16px;height:16px}
+.tier-guide p,.tier-guide small{font-size:13px;color:#606977}
+.tier-list{display:grid;gap:4px;margin:18px 0}
+.tier-list>div,.tier-list>button{
+  display:grid;grid-template-columns:60px 1fr 1fr 16px;align-items:center;justify-items:start;
+  padding:10px 9px;gap:8px;font-size:14px;border-radius:10px;
+}
+.tier-list>div{color:#737b89;font-size:12px;padding-block:2px}
+.tier-list>div span:first-child{justify-self:center}
+.for-camera>*>span:nth-child(2),.for-lens>*>span:nth-child(3){font-weight:600;color:var(--ink)}
+.tier-list svg{width:16px;color:#77818d}
+.tier-list button:hover,.tier-list button[aria-pressed=true]{background:#f0f2f5}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  article:not([data-tier=""]):hover .card-face{
+    box-shadow:0 4px 0 color-mix(in srgb,var(--shade) 63%,white),0 16px 28px -8px color-mix(in srgb,var(--shade) 44%,transparent);
+  }
+  :is([data-tier="SS"],[data-tier="SSS"]):hover .card-front:before{
+    content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:linear-gradient(115deg,transparent 34%,#fff4 47%,transparent 48%,#fff3 54%,transparent 66%);
+    opacity:0;animation:foil-shine .72s ease-out;
+  }
+  @keyframes foil-shine{from{transform:translateX(-100%);opacity:1}to{transform:translateX(100%);opacity:1}}
+}
+@media(max-width:600px){
+  article:not([data-tier=""]) .card-face,.detail:not([data-tier=""]) :is(.front,.back){border-width:3px}
+  .card-face .tier-mark{height:22px;min-width:31px;padding:0 12px 0 5px}
+  .card-face .tier-mark b{font-size:12px}
+  .photo .tier-mark{bottom:1px}
+  .profile-heading .tier-mark{top:5px}
+  .card-back:has(.tier-mark) .profile-heading{padding-top:30px}
+  .catalogCount{gap:7px}
+  .tier-list>div,.tier-list>button{font-size:12px;gap:4px;padding-inline:3px;grid-template-columns:56px 1fr 1fr 14px}
+}
+@media(max-width:385px){
+  .catalogCount{flex:1;justify-content:space-between}
+  #archive{margin-left:auto}
+}
