@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { priceTier, tierRanges } from './public/tiers.js'
+import { priceTier, tierRanges, kitTier } from './public/tiers.js'
+
+test('kit frames change exactly at each price boundary',()=>{
+  for(const [min,max,name] of [[1,999999,'铁包'],[1000000,1999999,'铜包'],[2000000,2999999,'银包'],[3000000,13000000,'金包']]){
+    assert.equal(kitTier(min).name,name)
+    assert.equal(kitTier(max).name,name)
+  }
+  for(const price of [null,undefined,0,-1,1.5,Infinity])assert.equal(kitTier(price),null)
+})
 import { makeListings, openStore } from './prices.js'
 
 for (const camera of [true,false]) {

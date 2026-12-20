@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from './catalog.js'
-import { pairing, total, layout, boardPoint, screenPoint, nodeSize } from './public/studio.js'
+import { pairing, total, kitQuote, layout, boardPoint, screenPoint, nodeSize } from './public/studio.js'
 
 const find=id=>catalog.find(p=>p.id===id)
 test('connections only pair a body with a lens that covers its sensor',()=>{
@@ -31,6 +31,23 @@ test('pair prices stay on one platform and ignore missing or expired quotes',()=
   assert.equal(total(camera,lens,'jd'),26500)
   assert.equal(total(camera,lens,'tb'),null)
   assert.equal(total(camera,{offers:{}},'tb'),null)
+})
+test('kit cards use the lowest complete shop total and exclude stale components',()=>{
+  const body={offers:{tb:{cents:900_000},jd:{cents:1_400_000}}}
+  const lens={offers:{tb:{cents:1_300_000},jd:{cents:700_000}}}
+  let kit=kitQuote(body,lens)
+  assert.equal(kit.best.source,'jd')
+  assert.equal(kit.best.total,2_100_000)
+  assert.equal(kit.tier.name,'银包')
+  lens.offers.jd.stale=true
+  kit=kitQuote(body,lens)
+  assert.equal(kit.best.source,'tb')
+  assert.equal(kit.rows[1].lens,null)
+  assert.equal(kit.rows[1].total,null)
+  delete body.offers.tb
+  kit=kitQuote(body,lens)
+  assert.equal(kit.best,null)
+  assert.equal(kit.tier,null)
 })
 test('auto-layout keeps all catalog nodes apart in both orientations',()=>{
   const nodes=catalog.map(({id})=>({id}))

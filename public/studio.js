@@ -1,3 +1,5 @@
+import { kitTier } from './tiers.js'
+
 export const nodeSize={width:218,height:228}
 const {width:W,height:H}=nodeSize
 const STEP=248,VERTICAL_SCALE=.78
@@ -9,9 +11,21 @@ export function pairing(a,b){
   if(lens.format!==body.format&&!(lens.format==='全画幅'&&body.format==='APS-C'))return null
   return [body.id,lens.id]
 }
+function validPrice(p,s){
+  const offer=p.offers[s]
+  return !offer?.stale&&Number.isSafeInteger(offer?.cents)&&offer.cents>0?offer.cents:null
+}
+function shopQuote(a,b,source){
+  const body=validPrice(a,source),lens=validPrice(b,source)
+  return {source,body,lens,total:body&&lens?body+lens:null}
+}
 export function total(a,b,s){
-  const left=a.offers[s],right=b.offers[s]
-  return left?.cents && right?.cents && !left.stale && !right.stale?left.cents+right.cents:null
+  return shopQuote(a,b,s).total
+}
+export function kitQuote(body,lens){
+  const rows=['tb','jd'].map(source=>shopQuote(body,lens,source))
+  const best=rows.filter(r=>r.total).sort((a,b)=>a.total-b.total)[0]??null
+  return {body,lens,rows,best,tier:kitTier(best?.total)}
 }
 export function layout(nodes,find){
   const mounts=[...new Set(nodes.map(n=>find(n.id).mount))]
@@ -46,7 +60,7 @@ function curve(a,b,vertical){
   }
   return `M${a.x} ${a.y} C${a.x+reach} ${a.y} ${b.x-reach} ${b.y} ${b.x} ${b.y}`
 }
-export function createStudio({root,icon,price,shop,nameOf,find,studioCard,detail,notify,match,search}){
+export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKit,detail,notify,match,search}){
   const $=s=>root.querySelector(s)
   const control=(cmd,label,pic,text='')=>`<button data-cmd="${cmd}" title="${label}" aria-label="${label}">${icon(pic)}${text}</button>`
   root.innerHTML=`<aside class="shelf">
@@ -145,12 +159,14 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,detail
       $('.bill').innerHTML='<small>连接机身和镜头后查看套装价格</small>'
       return
     }
-    const [a,b]=links[active].map(find)
+    const kit=kitQuote(...links[active].map(find))
     $('.bill').innerHTML=`<div class="pairName"><small>当前搭配 · ${hint}</small>
       <select aria-label="切换搭配">${links.map(([c,l],i)=>`<option value="${i}" ${i===active?'selected':''}>${find(c).model} ＋ ${find(l).model}</option>`).join('')}</select></div>
-      <div class="totals">${['tb','jd'].map(s=>`<span>${shop(s)}<strong>${price(total(a,b,s))}</strong></span>`).join('')}</div>
+      <div class="totals">${kit.rows.map(row=>`<span>${shop(row.source)}<strong>${price(row.total)}</strong></span>`).join('')}</div>
+      <button class="make-kit">${icon('cards')}生成套装卡</button>
       ${control('unlink','断开当前连线','unlink')}`
     $('.bill select').onchange=e=>selectLink(Number(e.target.value))
+    $('.make-kit').onclick=()=>showKit(kit)
   }
   function port(n){
     const {x,y}=screenPoint(n,vertical)

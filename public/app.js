@@ -1,8 +1,11 @@
 import { createStudio } from './studio.js'
-import { priceTier, tierRanges } from './tiers.js'
+import { priceTier, tierRanges, kitTiers } from './tiers.js'
+import { kitImages } from './kit-card.js'
 const $ = s=>document.querySelector(s)
 const $$ = s=>[...document.querySelectorAll(s)]
 const paths = {
+  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  share:'<path d="M12 15V3m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/>',
   search:'<circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/>',
   heart:'<path d="M20.8 5.4C18 2.5 14.2 3.6 12 6.3 9.8 3.6 6 2.5 3.2 5.4.3 8.5 2 12.7 4 14.7L12 22l8-7.3c2-2 3.7-6.2.8-9.3Z"/>',
   camera:'<path d="M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/>',
@@ -78,7 +81,7 @@ async function load() {
     $('#status').textContent=demo?'演示数据':fresh?'定时采集':'暂无有效报价'
     $('#status').classList.toggle('live',!demo&&fresh)
     if(!studio){
-      studio=createStudio({root:$('#studio'),icon,price,shop,nameOf,find,studioCard,detail,notify,match,search})
+      studio=createStudio({root:$('#studio'),icon,price,shop,nameOf,find,studioCard,showKit,detail,notify,match,search})
     }
     studio.refresh(products,demo)
     if(location.hash==='#studio'&&page!=='studio')return openStudio()
@@ -291,6 +294,72 @@ dialog.addEventListener('click',e=>{
   const r=dialog.getBoundingClientRect()
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()
 })
+async function showKit(kit) {
+  const {body,lens,tier,rows,best}=kit
+  const names=nameOf(body)+' ＋ '+nameOf(lens)
+  const summary=(tier?.name??'待定级')+'，'+names+'，'+price(best?.total)
+  const labels=kitTiers.map((t,i)=>{
+    const amount=i?t.min:kitTiers[1].min
+    return `<span class="${t===tier?'chosen':''}">${t.name}<small>${i?'':'低于 '}${price(amount)}${i?' 起':''}</small></span>`
+  })
+  show('套装卡片',`
+    <button class="kit-art" disabled aria-label="翻面查看搭配详情">
+      <span><img id="kit-cover" alt=""><img id="kit-details" alt=""></span>
+    </button>
+    <div class="kit-levels">${labels.join('')}</div>
+    <p role="status">正在生成套装卡片…</p>
+    <div class="kit-actions">
+      <button class="turn-kit" disabled>${icon('flip')}<span>翻面</span></button>
+      <button class="share-kit" hidden>${icon('share')}分享</button>
+      <a class="save-kit" aria-disabled="true">${icon('download')}保存图片</a>
+    </div>`,'kit-preview')
+  const art=dialog.querySelector('.kit-art')
+  const status=dialog.querySelector('[role=status]')
+  const save=dialog.querySelector('.save-kit')
+  const turn=dialog.querySelector('.turn-kit')
+  const share=dialog.querySelector('.share-kit')
+  const sides=['正面','背面']
+  let blobs
+  try {
+    blobs=await kitImages(kit,{price,nameOf,shops,demo})
+  } catch {
+    status.textContent='套装图片生成失败，请关闭后重试。'
+    return
+  }
+  if(!art.isConnected||!dialog.open)return
+  const images=[...art.querySelectorAll('img')]
+  const urls=blobs.map(blob=>URL.createObjectURL(blob))
+  dialog.addEventListener('close',()=>urls.forEach(url=>URL.revokeObjectURL(url)),{once:true})
+  images.forEach((img,i)=>img.src=urls[i])
+  images[0].alt=summary
+  images[1].alt=[summary,body.format,body.spec,body.highlight,lens.focalLength,lens.aperture,lens.highlight,
+    ...rows.map(r=>shops[r.source]+'合计 '+price(r.total))].join('，')
+  let file
+  function face(i) {
+    const back=i===1
+    art.classList.toggle('turned',back)
+    art.setAttribute('aria-label',back?'翻回套装正面':'翻面查看搭配详情')
+    art.setAttribute('aria-describedby',images[i].id)
+    images.forEach((img,j)=>img.setAttribute('aria-hidden',i!==j))
+    turn.querySelector('span').textContent=back?'翻回':'翻面'
+    status.textContent=(best?'按同一平台的最低总价分级':'缺少同平台有效报价，暂不分级')+' · 将保存'+sides[i]
+    save.href=urls[i]
+    save.download=`OpenCamera-${body.id}-${lens.id}-${sides[i]}.png`
+    save.removeAttribute('aria-disabled')
+    file=new File([blobs[i]],save.download,{type:'image/png'})
+    share.hidden=!navigator.share||!navigator.canShare?.({files:[file]})
+  }
+  art.disabled=turn.disabled=false
+  art.onclick=turn.onclick=()=>face(art.classList.contains('turned')?0:1)
+  share.onclick=async()=>{
+    try {
+      await navigator.share({title:names,files:[file]})
+    } catch(e) {
+      if(e.name!=='AbortError')status.textContent='无法打开分享菜单，请先保存图片。'
+    }
+  }
+  face(0)
+}
 function tierRange({min,max}) {
   if(!min)return '低于 '+price(max)
   if(!max)return price(min)+' 起'
