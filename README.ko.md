@@ -58,7 +58,7 @@ npm start
 
 ## 쇼핑몰 연동
 
-쇼핑몰 가격은 `data/live.sqlite`에만 기록하고 공식 API가 실제로 돌려준 값만 저장합니다. 값을 지어내거나 과거 가격을 만들어 넣지 않습니다. 설정 파일이나 키가 없어도 서버는 켜지며 화면에는 실제 중고 참고가와 **가격 정보 없음**이 나오고 로그에 제외하고 쇼핑몰과 모자란 설정을 알려 줍니다.
+쇼핑몰 가격은 `data/live.sqlite`에만 기록하고 공식 API가 실제로 돌려준 값만 저장합니다. 값을 지어내거나 과거 가격을 만들어 넣지 않습니다. `.env` 키나 `listings.json`이 없어도 서버는 켜지며, 기본적으로 저장소에 포함된 읽기 전용 스냅샷 [price-snapshot.json](price-snapshot.json)으로 최근 실측 가격·일별 추이·중고 참고가를 보여 줍니다(`PRICE_SNAPSHOT=off`로 끌 수 있음). 로컬에 마켓 키와 `listings.json`을 설정하면 즉시 로컬 SQLite 실시간 모드로 전환되어 스냅샷을 사용하지 않습니다. 관리자는 `npm run snapshot`으로 키와 외부 상품 ID가 제외된 스냅샷을 다시 내보낼 수 있습니다.
 
 1. 권한을 받은 앱에서 [타오바오 상품 상세 API](https://open.alitrip.com/docs/api.htm?apiId=64763)와 [징둥 제휴 상품 조회 API](https://jos.jd.com/jdunion)를 켜세요. 가격 비교, 정기 호출, 저장, 화면 표시가 허용되어 있는지 확인하고 호출 한도 안에서 수집 주기를 정하세요.
 2. [.env.example](.env.example)을 로컬 `.env`로 복사해 쓸 쇼핑몰의 App Key와 Secret을 적으세요. 한쪽만 쓴다면 다른 쪽 키와 `listings.json` 항목은 비워 둡니다. 키는 서버만 읽습니다.

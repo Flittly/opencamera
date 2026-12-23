@@ -7,6 +7,7 @@
     "sync:cameras": "node camera-sync.js",
     "candidates": "node --env-file-if-exists=.env find-listings.js",
     "collect": "node --env-file-if-exists=.env collect-prices.js",
+    "snapshot": "node snapshot.js",
     "dev": "node --env-file-if-exists=.env server.js",
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test"

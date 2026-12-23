@@ -53,6 +53,7 @@ h1{font-size:clamp(34px,3.15vw,49px);line-height:1.28;font-weight:700;letter-spa
 #status{display:flex;align-items:center;color:#888e97;margin-right:7px;gap:7px;font-size:13px}
 #status:before{content:'';width:6px;height:6px;border-radius:50%;background:#adb3ba}
 #status.live:before{background:#26aa7d}
+#status.snapshot:before{background:#d9822b}
 #filters,.sort{border:1px solid #e0e2e6;border-radius:10px;height:37px;display:flex;align-items:center;position:relative}
 #filters{padding:0 15px}
 #filters:hover,#filters.filtered,.sort:hover{border-color:#999fa8}

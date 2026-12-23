@@ -58,7 +58,7 @@ Open [the local site](http://127.0.0.1:3000/) in your browser. Run `npm test` fo
 
 ## Connect marketplace data
 
-Marketplace prices are written only to `data/live.sqlite` and only store quotes actually returned by official APIs — no generated or backfilled history. The server still starts without config files or keys: pages show real used reference prices and **No quote**, and logs explain skipped platforms and missing settings.
+Marketplace prices are written only to `data/live.sqlite` and only store quotes actually returned by official APIs — no generated or backfilled history. Without `.env` keys or `listings.json`, the server still starts and defaults to the read-only repository snapshot [price-snapshot.json](price-snapshot.json) to display recent collected quotes, daily trends, and used references (set `PRICE_SNAPSHOT=off` to disable). As soon as any marketplace key and `listings.json` are configured locally, the server switches strictly to local SQLite live mode and ignores the snapshot. Maintainers can run `npm run snapshot` to export a fresh snapshot (without keys or external item IDs).
 
 1. Use an approved app to access [Taobao Product Detail Upgrade](https://open.alitrip.com/docs/api.htm?apiId=64763) and [JD Union promotional product query](https://jos.jd.com/jdunion). Confirm the app is permitted for price comparison, scheduled requests, retention and display, and set your polling period within quota.
 2. Copy [.env.example](.env.example) to a local `.env` and fill in each platform's App Key and Secret. If using only one platform, leave the other platform's keys and `listings.json` entries empty. Keys are read only by the server.

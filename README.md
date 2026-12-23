@@ -58,7 +58,7 @@ npm start
 
 ## 数据接入
 
-平台价格只写入 `data/live.sqlite`，只保存官方接口实际返回的报价，不生成也不补造接入以前的价格。没有配置文件或密钥时服务仍可启动：页面展示真实二手参考价和「暂无报价」，日志会说明跳过的平台及缺少的配置。
+平台价格只写入 `data/live.sqlite`，只保存官方接口实际返回的报价，不生成也不补造接入以前的价格。没有 `.env` 密钥或 `listings.json` 时服务仍可启动：默认读取仓库自带的只读快照 [price-snapshot.json](price-snapshot.json) 展示近期真实报价、日级走势与二手参考价（可设 `PRICE_SNAPSHOT=off` 关闭）；只要本机配置了任意平台密钥和 `listings.json`，服务端就会严格切换为本地 SQLite 实时模式，不再读取快照。维护者可运行 `npm run snapshot` 从本地库重新导出快照（不含密钥和外部商品 ID）。
 
 1. 用获得权限的应用开通[淘宝客商品详情升级版](https://open.alitrip.com/docs/api.htm?apiId=64763)及[京东联盟推广商品查询](https://jos.jd.com/jdunion)。确认应用获准用于比价、定时调用、留存和展示报价，按配额设定周期。
 2. 从 [.env.example](.env.example) 创建本地 `.env`，在本机填写各平台 App Key 和 Secret。只接入单个平台时，另一平台的密钥和 `listings.json` 条目留空。密钥仅由服务端读取。

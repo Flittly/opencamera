@@ -114,6 +114,13 @@ async function request(url) {
 }
 function updateCollectorStatus() {
   if(!collector)return
+  if(collector.mode==='snapshot'&&collector.snapshotDate){
+    $('#status').textContent=t('statusSnapshot',{date:collector.snapshotDate})
+    $('#status').title=t('statusSnapshotTip',{date:collector.snapshotDate})
+    $('#status').classList.toggle('live',false)
+    $('#status').classList.toggle('snapshot',true)
+    return
+  }
   const fresh=products.some(p=>p.price)
   const src=Object.values(collector.sources??{})
   const active=src.some(s=>s.mapped&&s.configured)
@@ -128,6 +135,7 @@ function updateCollectorStatus() {
     return v.lastAt?t('srcTipOk',{s:name,n:v.mapped,at:chinaDate(v.lastAt)}):t('srcTipNever',{s:name,n:v.mapped})
   }).join(getLang()==='zh'||getLang()==='ja'?'；':'; ')
   $('#status').classList.toggle('live',fresh)
+  $('#status').classList.toggle('snapshot',false)
 }
 async function load() {
   try {

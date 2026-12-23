@@ -8,6 +8,7 @@ import { releaseWindow } from './camera-releases.js'
 import { collect } from './providers.js'
 import { openUsedStore } from './used-store.js'
 import { domesticCollector } from './used-china.js'
+import { loadSnapshot, openSnapshotStore, shouldUseSnapshot } from './snapshot.js'
 
 const env = process.env
 // 平台价格只来自官方接口的真实采集，不再支持演示数据模式。
@@ -42,6 +43,9 @@ const configured = Object.fromEntries(sources.map(source=>{
   return [source, Boolean(collectEnv[prefix+'_APP_KEY'] && collectEnv[prefix+'_APP_SECRET'])]
 }))
 const mapped = Object.fromEntries(sources.map(source=>[source, listings.filter(l=>l.source===source).length]))
+const hasLiveSource = sources.some(source=>mapped[source]>0 && configured[source])
+const snapshot = shouldUseSnapshot({hasLiveSource, env}) ? loadSnapshot('price-snapshot.json') : null
+const snapshotStore = snapshot ? openSnapshotStore(snapshot) : null
 
 const used = openUsedStore('data/used.sqlite',domesticCollector({
   token:env.ZZ_MCP_TOKEN?.trim(),feedUrl:env.XIANYU_FEED_URL?.trim()
@@ -63,7 +67,8 @@ if (env.CAMERA_SYNC!=='off') refreshCameras()
 async function refreshUsed() {
   try {
     const now=Date.now()
-    await used.refresh(store.products(now),now)
+    const base=snapshotStore?snapshotStore.products(now):store.products(now)
+    await used.refresh(base,now)
   } catch(e) {
     console.warn('二手参考价更新失败',e.message)
   } finally {
@@ -92,11 +97,15 @@ for (const source of sources) {
     poll(source)
   }
 }
+if (snapshotStore) {
+  console.log('价格快照：已加载只读快照（'+snapshotStore.date+'）；配置 .env 密钥与 listings.json 后自动切换实时采集')
+}
 refreshUsed()
 
 function collectorStatus() {
   return {
-    mode:'live',
+    mode:snapshotStore?'snapshot':'live',
+    ...(snapshotStore?{snapshotDate:snapshotStore.date,snapshotAt:snapshotStore.generatedAt}:{}),
     sources:Object.fromEntries(sources.map(source=>[source,{
       configured:configured[source],
       mapped:mapped[source],
@@ -115,11 +124,17 @@ createServer(async (req,res)=>{
     const url = new URL(req.url,'http://localhost')
     const path = url.pathname
     const now = Date.now()
-    if (path==='/api/products') return json({newWindow:releaseWindow(dateKey(now)),collector:collectorStatus(),products:used.attach(store.products(now),now)})
+    if (path==='/api/products') {
+      const base = snapshotStore ? snapshotStore.products(now) : store.products(now)
+      const withLiveUsed = used.attach(base,now)
+      const items = snapshotStore ? snapshotStore.attachUsed(withLiveUsed) : withLiveUsed
+      return json({newWindow:releaseWindow(dateKey(now)),collector:collectorStatus(),products:items})
+    }
     if (path==='/api/history') {
       const id = url.searchParams.get('id')
       const days = Number(url.searchParams.get('days')||30)
       if (!/^[a-z0-9]{2,8}$/.test(id??'') || ![7,30,90].includes(days)) return json({error:'参数错误'},400)
+      if (snapshotStore) return json(snapshotStore.history(id,days))
       return json({now,offers:store.history(id,days,now,true)})
     }
     const file = path==='/'?'/index.html':path
@@ -135,5 +150,5 @@ createServer(async (req,res)=>{
     json({error:'服务暂不可用'},500)
   }
 }).listen(Number(env.PORT??3000),'127.0.0.1',function(){
-  console.log('OpenCamera http://127.0.0.1:'+this.address().port+' (live)')
+  console.log('OpenCamera http://127.0.0.1:'+this.address().port+(snapshotStore?' (snapshot '+snapshotStore.date+')':' (live)'))
 })
