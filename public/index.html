@@ -5,13 +5,14 @@
   <title>OpenCamera · 相机与镜头选购</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg?v=2"><link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/compare.css">
   <link rel="stylesheet" href="/tiers.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header><div class="wrap head">
   <a class="logo" href="/"><img src="/assets/logo.svg?v=2" alt="">OpenCamera</a>
-  <nav><button data-page="home" class="active">器材库</button><button data-page="rank">降价榜</button><button data-action="kit">搭配室</button></nav>
+  <nav><button data-page="home" class="active">器材库</button><button data-page="rank">降价榜</button><button data-action="kit">搭配室</button><button data-action="compare">对比<span class="nav-count" hidden></span></button></nav>
   <label class="search"><i data-icon="search"></i><input type="search" placeholder="搜索机身、镜头" aria-label="搜索机身、镜头"><kbd>/</kbd></label>
   <button class="saved" data-page="saved"><i data-icon="heart"></i>我的收藏</button>
 </div></header>
@@ -39,6 +40,7 @@
       </div>
     </div>
     <div class="brands" id="brands" role="group" aria-label="品牌"></div>
+    <div class="mounts" id="mounts" role="group" aria-label="卡口"></div>
     <div id="series" role="group" aria-label="系列"></div>
     <div class="catalogMeta">
       <div class="catalogCount">
@@ -47,7 +49,7 @@
       </div>
       <div id="archive">
         <label class="sort"><select id="era" aria-label="机型年代">
-          <option value="">全部年代</option><option value="recent">2021 年起</option>
+          <option value="">全部年代</option><option value="new">近半年发布</option><option value="recent">2021 年起</option>
           <option value="history">2020 年及以前</option><option value="early">2015 年及以前</option>
         </select><i data-icon="down"></i></label>
         <label><input type="checkbox" id="retired">已确认停产</label>
@@ -59,6 +61,7 @@
   </section>
 </main>
 <section id="studio" aria-label="搭配室" hidden></section>
+<section id="compare" aria-label="器材对比" hidden></section>
 <dialog id="modal" aria-labelledby="title"></dialog>
 <div id="toast" role="status"></div>
 </body>

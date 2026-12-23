@@ -18,10 +18,10 @@ async function image(src) {
   return img
 }
 
-export async function kitImages(kit,{price,nameOf,shops,demo}) {
+export async function kitImages(kit,{price,nameOf,shops}) {
   const {body,lens,best,tier,rows}=kit
   const [camera,glass,left,right,logo]=await Promise.all([
-    image('/assets/'+body.id+'.jpg'),image('/assets/'+lens.id+'.jpg'),
+    image(body.noPhoto?'/assets/logo.svg':'/assets/'+body.id+'.jpg'),image('/assets/'+lens.id+'.jpg'),
     image('/assets/series/'+body.scene+'.webp'),image('/assets/series/'+lens.scene+'.webp'),
     image('/assets/logo.svg')
   ])
@@ -149,7 +149,7 @@ export async function kitImages(kit,{price,nameOf,shops,demo}) {
     diamond(216,424,6,metal)
     text(best?'套装总价 · '+shops[best.source]:'套装总价',30,451,14,600,dark)
     text(price(best?.total),28,489,best?36:26,700,ink,'left',238)
-    text(demo?'演示数据':'报价快照',402,470,13,600,muted,'right')
+    text('报价快照',402,470,13,600,muted,'right')
     text(date,402,491,13,400,muted,'right')
     box(166,521,100,1,0,gradient(166,0,100,0,[light,metal,light]))
     diamond(216,521,6,dark)
@@ -169,7 +169,8 @@ export async function kitImages(kit,{price,nameOf,shops,demo}) {
       box(28,y-13,48,26,7,tint)
       text(p.camera?'机身':'镜头',52,y,13,700,dark,'center')
       model(p,88,y,21,315)
-      const facts=p.camera?[p.mount+' 卡口',p.format,p.spec]:[p.series,p.focalLength,p.aperture]
+      const lensMeta=p.series===p.mount?p.brand:p.brand+' · '+p.series
+      const facts=p.camera?[p.mount+' 卡口',p.format,p.spec]:[lensMeta,p.focalLength,p.aperture]
       text(facts.join('   ·   '),88,y+28,14,400,muted,'left',315)
     }
     footer()
@@ -180,7 +181,8 @@ export async function kitImages(kit,{price,nameOf,shops,demo}) {
       box(27,y-20,66,58,10,tint)
       product(img,60,y+9,60,46)
       model(p,104,y,17,299)
-      const facts=p.camera?[p.series,p.format,p.spec]:[p.series,p.focalLength,p.aperture]
+      const lensMeta=p.series===p.mount?p.brand:p.brand+' · '+p.series
+      const facts=p.camera?[p.series,p.format,p.spec]:[lensMeta,p.focalLength,p.aperture]
       text([p.mount+' 卡口',...facts].join(' · '),104,y+25,13,500,dark,'left',298)
       text(p.highlight,29,y+58,14,400,ink,'left',374)
     }

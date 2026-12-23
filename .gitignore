@@ -4,6 +4,8 @@
 *.sqlite
 *.sqlite-*
 listings.json
+candidates.json
+candidates.md
 data/
 node_modules/
 *.log

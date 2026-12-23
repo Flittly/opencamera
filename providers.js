@@ -1,21 +1,30 @@
 import { createHash } from 'node:crypto'
 
+export const endpoints = {
+  jd: 'https://router.jd.com/api',
+  tb: 'https://eco.taobao.com/router/rest'
+}
+
 const platforms = {
-  jd: ['https://router.jd.com/api','jd.union.open.goods.promotiongoodsinfo.query','1.0'],
-  tb: ['https://eco.taobao.com/router/rest','taobao.tbk.item.info.upgrade.get','2.0']
+  jd: [endpoints.jd,'jd.union.open.goods.promotiongoodsinfo.query','1.0'],
+  tb: [endpoints.tb,'taobao.tbk.item.info.upgrade.get','2.0']
+}
+
+// Both gateways sign the sorted parameter string with the app secret on both sides.
+export function signedParams(method, v, query, key, secret, now) {
+  const timestamp = new Date(now + 28800000).toISOString().slice(0,19).replace('T',' ')
+  const params = {app_key:key,method,format:'json',v,timestamp,sign_method:'md5',...query}
+  const content = Object.keys(params).sort().map(k=>k+params[k]).join('')
+  params.sign = createHash('md5').update(secret+content+secret).digest('hex').toUpperCase()
+  return new URLSearchParams(params)
 }
 
 export function requestParams(source, ids, key, secret, now) {
   const [,method,v] = platforms[source]
-  const timestamp = new Date(now + 28800000).toISOString().slice(0,19).replace('T',' ')
   const query = source === 'jd'
     ? {param_json: JSON.stringify({skuIds:ids.join(',')})}
-    : {item_id:ids.join(','),biz_scene_id:'2'}
-  const params = {app_key:key,method,format:'json',v,timestamp,sign_method:'md5',...query}
-  // Both gateways require the uppercase digest of the sorted parameter string.
-  const content = Object.keys(params).sort().map(k=>k+params[k]).join('')
-  params.sign = createHash('md5').update(secret+content+secret).digest('hex').toUpperCase()
-  return new URLSearchParams(params)
+    : {item_id:ids.join(',')}
+  return signedParams(method,v,query,key,secret,now)
 }
 
 export function readPrices(source, json, ids) {

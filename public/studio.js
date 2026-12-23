@@ -5,8 +5,9 @@ const {width:W,height:H}=nodeSize
 const STEP=248,VERTICAL_SCALE=.78
 const key='oc:studio:1'
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
+export const mountFamily=m=>m==='RF-S'?'RF':m
 export function pairing(a,b){
-  if(!a||!b||a.camera===b.camera||a.mount!==b.mount)return null
+  if(!a||!b||a.camera===b.camera||a.fixedLens||b.fixedLens||a.mount==='固定'||b.mount==='固定'||mountFamily(a.mount)!==mountFamily(b.mount))return null
   const [body,lens]=a.camera?[a,b]:[b,a]
   if(lens.format!==body.format&&!(lens.format==='全画幅'&&body.format==='APS-C'))return null
   return [body.id,lens.id]
@@ -28,10 +29,10 @@ export function kitQuote(body,lens){
   return {body,lens,rows,best,tier:kitTier(best?.total)}
 }
 export function layout(nodes,find){
-  const mounts=[...new Set(nodes.map(n=>find(n.id).mount))]
+  const mounts=[...new Set(nodes.map(n=>mountFamily(find(n.id).mount)))]
   let top=0
   for(const m of mounts){
-    const group=nodes.filter(n=>find(n.id).mount===m)
+    const group=nodes.filter(n=>mountFamily(find(n.id).mount)===m)
     const columns=[true,false].map(type=>group.filter(n=>find(n.id).camera===type))
     const count=Math.max(...columns.map(c=>c.length))
     columns.forEach((col,i)=>col.forEach((n,j)=>{
@@ -90,7 +91,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
   world.style.setProperty('--w',W+'px')
   world.style.setProperty('--h',H+'px')
   const undo=[],redo=[]
-  let list=[],demo=true,kind='body',mount='',pending='',drag=null,graph,view={x:0,y:0,k:1}
+  let list=[],kind='body',mount='',pending='',drag=null,graph,view={x:0,y:0,k:1}
   let vertical=false
   const node=id=>graph.nodes.find(n=>n.id===id)
   const element=id=>nodes.querySelector('[data-node="'+id+'"]')
@@ -106,7 +107,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
       }
     } catch {}
     const old=JSON.parse(localStorage.getItem('oc:kit')||'{}')
-    const body=find(old.body)??list.find(p=>p.camera)
+    const body=find(old.body)&&!find(old.body).fixedLens?find(old.body):list.find(p=>p.camera&&!p.fixedLens)
     const lenses=list.filter(p=>pairing(body,p))
       .sort((a,b)=>Number(b.id===old.lens)-Number(a.id===old.lens)).slice(0,2)
     graph={nodes:[body,...lenses].map(p=>({id:p.id})),links:lenses.map(l=>[body.id,l.id]),active:Math.max(0,lenses.findIndex(l=>l.id===old.lens))}
@@ -126,18 +127,22 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
     inventory()
     fit()
   }
-  function options(select,items,key,title){
+  function options(select,items,key,title,order){
     const values=new Set(items.map(p=>p[key]))
+    const list=[...values]
+    if(order) list.sort(order)
     const selected=select.value
-    select.replaceChildren(new Option(title,''),...[...values].map(v=>new Option(v,v)))
+    select.replaceChildren(new Option(title,''),...list.map(v=>new Option(v,v)))
     if(values.has(selected))select.value=selected
   }
   function inventory(){
-    const pool=list.filter(p=>p.camera===(kind==='body')&&match(p,search.value))
+    const pool=list.filter(p=>!p.fixedLens&&p.camera===(kind==='body')&&match(p,search.value))
     options(brand,pool,'brand','全部品牌')
     const branded=pool.filter(p=>!brand.value||brand.value===p.brand)
     series.disabled=!brand.value
-    options(series,brand.value?branded:[],'series','全部系列')
+    const order=kind==='body'?(a,b)=>(branded.find(p=>p.series===a).seriesOrder??1e9)-(branded.find(p=>p.series===b).seriesOrder??1e9)
+      || a.localeCompare(b,'zh-CN',{numeric:true}):null
+    options(series,brand.value?branded:[],'series','全部系列',order)
     const family=branded.filter(p=>!series.value||series.value===p.series)
     const mounts=new Set(family.map(p=>p.mount))
     if(!mounts.has(mount))mount=''
@@ -154,14 +159,14 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
   function bill(){
     const {links,active}=graph
     $('.count').textContent=graph.nodes.length+' 件器材 · '+links.length+' 组搭配'
-    const hint=demo?'演示数据':'套装合计'
+    const hint='套装合计'
     if(!links.length){
       $('.bill').innerHTML='<small>连接机身和镜头后查看套装价格</small>'
       return
     }
     const kit=kitQuote(...links[active].map(find))
     $('.bill').innerHTML=`<div class="pairName"><small>当前搭配 · ${hint}</small>
-      <select aria-label="切换搭配">${links.map(([c,l],i)=>`<option value="${i}" ${i===active?'selected':''}>${find(c).model} ＋ ${find(l).model}</option>`).join('')}</select></div>
+      <select aria-label="切换搭配">${links.map(([c,l],i)=>`<option value="${i}" ${i===active?'selected':''}>${find(c).model} ＋ ${find(l).brand} ${find(l).model}</option>`).join('')}</select></div>
       <div class="totals">${kit.rows.map(row=>`<span>${shop(row.source)}<strong>${price(row.total)}</strong></span>`).join('')}</div>
       <button class="make-kit">${icon('cards')}生成套装卡</button>
       ${control('unlink','断开当前连线','unlink')}`
@@ -278,7 +283,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
     if(!point){
       kind=p.camera?'lens':'body'
       brand.value=series.value=''
-      mount=p.mount
+      mount=p.camera&&p.mount==='RF'&&p.format==='APS-C'?'RF-S':mountFamily(p.mount)
       search.value=''
       inventory()
     }
@@ -437,9 +442,8 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
       if(matches.length&&!matches.some(p=>p.camera===(kind==='body')))kind=matches[0].camera?'body':'lens'
       inventory()
     },
-    refresh(products,isDemo){
+    refresh(products){
       list=products
-      demo=isDemo
       if(!graph)restore()
       if(open()&&!drag&&!pending){
         draw()

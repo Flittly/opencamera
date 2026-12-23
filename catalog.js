@@ -1,4 +1,4 @@
-import cameras from './cameras.json' with { type: 'json' }
+import { readFileSync } from 'node:fs'
 import sonyCanon from './camera-notes/sony-canon.js'
 import nikonFuji from './camera-notes/nikon-fuji.js'
 import others from './camera-notes/others.js'
@@ -9,6 +9,7 @@ import lensScenes from './lens-notes/scenes.js'
 const notes = { ...sonyCanon, ...nikonFuji, ...others }
 
 const brands = {
+  sigma: ['适马', 'Sigma'],
   sony: ['索尼', 'Sony'], canon: ['佳能', 'Canon'], nikon: ['尼康', 'Nikon'],
   fuji: ['富士', 'Fujifilm'], panasonic: ['松下', 'Panasonic'], om: ['奥之心', 'OM SYSTEM'],
   olympus: ['奥林巴斯', 'Olympus'], leica: ['徕卡', 'Leica'], hasselblad: ['哈苏', 'Hasselblad'], ricoh: ['理光', 'RICOH'],
@@ -20,7 +21,7 @@ const brands = {
 }
 
 // Each group shares a mount and sensor/coverage format.
-// Lenses: [id, model, series, zoom/prime, demo price in yuan]
+// Lenses: [id, model, series, zoom/prime, legacy reference price in yuan; not used for live quotes]
 const groups = [
   { mount: 'E', brand: 'sony', format: '全画幅', lenses: [
     ['fe24', 'FE 24-70mm F2.8 GM II', 'FE GM', '变焦', 12899],
@@ -49,7 +50,7 @@ const groups = [
     ['rf50l', 'RF 50mm F1.2 L USM', 'RF L', '定焦', 14999],
     ['rf16', 'RF 16mm F2.8 STM', 'RF', '定焦', 1699]
   ] },
-  { mount: 'RF', brand: 'canon', format: 'APS-C', lenses: [
+  { mount: 'RF-S', brand: 'canon', format: 'APS-C', lenses: [
     ['rfs1815', 'RF-S 18-150mm F3.5-6.3 IS STM', 'RF-S', '变焦', 3999],
     ['rfs1018', 'RF-S 10-18mm F4.5-6.3 IS STM', 'RF-S', '变焦', 2399],
     ['rfs5521', 'RF-S 55-210mm F5-7.1 IS STM', 'RF-S', '变焦', 2199]
@@ -309,17 +310,52 @@ const groups = [
   ] }
 ]
 
-export const catalog = [
-  ...cameras.map(({brand, mp, ...body}) => {
-    const [announced, highlight] = notes[body.id]
-    return {
-      ...body, ...toBrand(brand), camera: true, spec: mp + '万像素',
-      kind: ['F', 'EF', 'K'].includes(body.mount) ? '单反' : body.mount === 'M' ? '旁轴' : '无反',
-      year: Number(body.date.slice(0, 4)),
-      announced, highlight, scene: scenes[brand][body.series]
+export const cameraFile = new URL('./cameras.json',import.meta.url)
+
+const seriesOrders = Object.fromEntries(
+  Object.entries(scenes).map(([b, m]) => [b, Object.keys(m)])
+)
+
+function seriesOrder(brand, series) {
+  const list = seriesOrders[brand] || []
+  const idx = list.indexOf(series)
+  if (idx >= 0) return idx
+  const m = series.match(/^(.*?)(\d+)$/)
+  if (m) {
+    const [, prefix, num] = m
+    const n = Number(num)
+    let lastSmaller = -1, firstLarger = -1
+    for (let i = 0; i < list.length; i++) {
+      const km = list[i].match(/^(.*?)(\d+)$/)
+      if (!km || km[1] !== prefix) continue
+      const kn = Number(km[2])
+      if (kn < n) lastSmaller = i
+      else if (kn > n && firstLarger < 0) firstLarger = i
     }
-  }),
-  ...groups.flatMap(g => g.lenses.map(([id, model, series, spec, base]) => {
+    if (lastSmaller >= 0) return lastSmaller + 0.5
+    if (firstLarger >= 0) return firstLarger - 0.5
+  }
+  return list.length + 100
+}
+
+function bodies() {
+  const cameras = JSON.parse(readFileSync(cameraFile,'utf8'))
+  return cameras.map(({brand, mp, ...body}) => {
+    const [announced, highlight] = notes[body.id] ?? [body.announced, body.highlight]
+    const scene = scenes[brand]?.[body.series]
+    const fixedLens = body.mount === '固定'
+    return {
+      ...body, ...toBrand(brand), mp: mp || null, camera: true, fixedLens,
+      spec: mp ? mp + '万像素' : (fixedLens ? '固定镜头' : body.mount + ' 卡口'),
+      kind: fixedLens ? '卡片机' : ['F', 'EF', 'K'].includes(body.mount) ? '单反' : body.mount === 'M' ? '旁轴' : '无反',
+      year: Number((body.date || announced)?.slice(0, 4)) || null,
+      seriesOrder: seriesOrder(brand, body.series),
+      announced, highlight, scene: scene || 'alps', sceneFallback: !scene
+    }
+  })
+}
+
+const lenses = groups.flatMap(g => g.lenses.map(([id, model, series, spec, base]) => {
     const brand = toBrand(g.brand)
     const [announced, highlight, announcedBy = false] = lensNotes[id]
     // Read only the optical pair, leaving mount suffixes and macro ratios out.
@@ -331,7 +367,11 @@ export const catalog = [
       scene: lensScenes[brand.en + '|' + series]
     }
   }))
-]
+export const catalog = [...bodies(), ...lenses]
+
+export function reloadCameras() {
+  catalog.splice(0,catalog.length,...bodies(),...lenses)
+}
 
 function toBrand (key) {
   const [brand, en] = brands[key]

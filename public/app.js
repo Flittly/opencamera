@@ -1,4 +1,5 @@
 import { createStudio } from './studio.js'
+import { createCompare } from './compare.js'
 import { priceTier, tierRanges, kitTiers } from './tiers.js'
 import { kitImages } from './kit-card.js'
 const $ = s=>document.querySelector(s)
@@ -25,7 +26,8 @@ const paths = {
   arrange:'<rect x="3" y="9" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 12h3V6h3m-3 6v6h3"/>',
   undo:'<path d="m9 5-6 6 6 6M3 11h11q7 0 7 8"/>',
   redo:'<path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/>',
-  unlink:'<path d="m15 7 2-2a4 4 0 0 1 5 5l-4 4m-9 3-2 2a4 4 0 0 1-5-5l4-4M3 3l18 18"/>'
+  unlink:'<path d="m15 7 2-2a4 4 0 0 1 5 5l-4 4m-9 3-2 2a4 4 0 0 1-5-5l4-4M3 3l18 18"/>',
+  compare:'<path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M12 2v20"/>'
 }
 const icon = name=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+paths[name]+'</svg>'
 $$('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
@@ -33,31 +35,63 @@ const search = $('.search input'), sort = $('#sort'), dialog = $('#modal')
 const era=$('#era'), retired=$('#retired'), batch=24
 let series='',limit=batch
 const eraMatches={
+  new:p=>p.isNew,
   recent:p=>p.year>=2021,
-  history:p=>p.year<=2020,
-  early:p=>p.year<=2015
+  history:p=>p.year && p.year<=2020,
+  early:p=>p.year && p.year<=2015
 }
 function resetFilters(){
   filters={}
-  series=era.value=''
+  mount=series=era.value=''
   retired.checked=false
 }
-let products=[],demo=true,page='home',camera=true,brand='',filters={},timer
+let products=[],page='home',camera=true,brand='',mount='',filters={},timer,collector=null
 let saved = new Set(JSON.parse(localStorage.getItem('oc:saved')||'[]'))
 const flipped = new Set()
-let studio
-const corner = p=>`<span class="mount" title="${p.mount} 卡口" aria-label="${p.mount} 卡口">${p.mount}</span>`
+let studio, compare
+const mountLabel = p=>p.fixedLens?'固定镜头':p.mount+' 卡口'
+const corner = p=>`<span class="mount" title="${mountLabel(p)}" aria-label="${mountLabel(p)}">${p.mount}</span>`
 const price = n=> n ? '¥'+(n/100).toLocaleString('zh-CN',{maximumFractionDigits:2}) : '暂无报价'
+const usedTag='<span class="used-tag" title="二手市场参考价">二手</span>'
+function itemPrice(p) {
+  if(!p.used)return price(p.price)
+  return `<span class="used-price">≈${price(p.used.cents)}${usedTag}</span>`
+}
+function usedDetails(p) {
+  const u=p.used
+  if(!u)return ''
+  const checked=new Date(u.at+28800000).toISOString().slice(0,10)
+  if(u.source==='zhuanzhuan'||u.source==='xianyu'){
+    const zz=u.source==='zhuanzhuan'
+    const info=u.kind==='range'?`成交区间 ${price(u.low)} – ${price(u.high)} · 取中点`:
+      `在售挂牌中位数 · ${u.samples} 条`
+    const url=zz?'https://www.zhuanzhuan.com/':'https://www.goofish.com/search?q='+encodeURIComponent(p.brand+' '+p.model+' 单机身')
+    return `<section class="used-details" aria-label="二手市场参考价">
+      <div><strong>${itemPrice(p)}</strong><a href="${url}" target="_blank" rel="noopener noreferrer">${zz?'转转':'闲鱼'} ↗</a></div>
+      <p>${info}</p><small>国内市场 · ${checked} 采集</small>
+    </section>`
+  }
+  const jp=u.source==='kakaku'
+  const url=jp?'https://kakaku.com/item/'+p.reference+'/used/':'https://kamerastore.com/en-fi/products/'+u.slug
+  const info=jp?`日本最低挂牌 · ${u.yen.toLocaleString('zh-CN')} 日元`:
+    `近一年 ${u.sales} 笔成交中位数 · €${u.eur.toLocaleString('zh-CN',{maximumFractionDigits:2})}`
+  return `<section class="used-details" aria-label="二手市场参考价">
+    <div><strong>${itemPrice(p)}</strong><a href="${url}" target="_blank" rel="noopener noreferrer">${jp?'価格.com':'Kamerastore'} ↗</a></div>
+    <p>${info}${jp?'':' · 最近成交 '+u.latest}</p>
+    <small>海外市场 · ${checked} 采集 · <a href="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml" target="_blank" rel="noopener noreferrer">${u.rateDate} 欧洲央行汇率</a></small>
+  </section>`
+}
 const find = id=>products.find(p=>p.id===id)
 const nameOf = p=>p.en+' '+p.model
 const cardName = p=>p.camera?nameOf(p):nameOf(p).replace(/\d+-\d+mm|F[\d.]+-[\d.]+/g,'<span class="optical-range">$&</span>')
 const dateLabel = date=>date.split('-').map((v,i)=>Number(v)+['年','月','日'][i]).join('')
 const scene = p=>`style="--scene:url('/assets/series/${p.scene}.webp')"`
 const tierMark = tier=>tier?`<span class="tier-mark" data-tier="${tier}" role="img" aria-label="价位等级 ${tier}"><b>${tier}</b></span>`:''
-const photo = p=>'<img loading="lazy" decoding="async" src="/assets/'+p.id+'.jpg" alt="'+nameOf(p)+'">'
-const specs = p=>[p.format,p.spec,p.mount+' 卡口'].join('<span>·</span>')
+const photo = p=>'<img loading="lazy" decoding="async" src="/assets/'+(p.noPhoto?'logo.svg':p.id+'.jpg')+'" alt="'+nameOf(p)+'">'
+const newBadge = p=>p.isNew?'<span class="new-badge" title="'+p.announced+' 发布 · 近六个自然月">New</span>':''
+const specs = p=>[...(!p.camera?[p.brand]:[]),p.format,p.spec,mountLabel(p)].join('<span>·</span>')
 const shops = {tb:'淘宝',jd:'京东'}
-const normal = text=>text.toLowerCase().replaceAll('α','a').replace(/[\s.\-]/g,'')
+const normal = text=>text.normalize('NFKC').toLowerCase().replaceAll('α','a').replace(/mark|[\s.\-]/g,'')
 function match(p,q) {
   const text=normal([p.brand,nameOf(p),p.series,p.mount,p.id,p.format,p.spec,p.year,p.kind,p.en==='RICOH'?'宾得':''].join(' '))
   return q.trim().split(/\s+/).every(token=>text.includes(normal(token)))
@@ -75,16 +109,37 @@ async function request(url) {
 async function load() {
   try {
     const data=await request('/api/products')
-    products=data.products.map(p=>({...p,tier:priceTier(p)}))
-    demo=data.demo
+    products=data.products.map(p=>({...p,tier:priceTier(p),displayPrice:p.price??p.used?.cents??null}))
+    collector=data.collector
+    era.title='近半年发布 · '+data.newWindow.start+' 至 '+data.newWindow.today+'（北京时间，含首尾）'
     const fresh=products.some(p=>p.price)
-    $('#status').textContent=demo?'演示数据':fresh?'定时采集':'暂无有效报价'
-    $('#status').classList.toggle('live',!demo&&fresh)
+    const src=Object.values(collector?.sources??{})
+    const active=src.some(s=>s.mapped&&s.configured)
+    const status=fresh?'实时采集':active?'等待首次采集'
+      :src.some(s=>s.mapped)?'缺少平台密钥':src.some(s=>s.configured)?'未配置商品 ID':'未配置平台采集'
+    $('#status').textContent=status
+    $('#status').title=Object.entries(collector?.sources??{}).map(([s,v])=>{
+      const name=shops[s]??s
+      if(!v.mapped&&!v.configured)return name+'：未配置商品 ID 和应用密钥'
+      if(!v.mapped)return name+'：未配置商品 ID'
+      if(!v.configured)return name+'：已配置 '+v.mapped+' 个商品，缺少应用密钥'
+      return name+'：已配置 '+v.mapped+' 个商品，'+(v.lastAt?'最近采集 '+chinaDate(v.lastAt):'尚未成功采集')
+    }).join('；')
+    $('#status').classList.toggle('live',fresh)
     if(!studio){
       studio=createStudio({root:$('#studio'),icon,price,shop,nameOf,find,studioCard,showKit,detail,notify,match,search})
     }
-    studio.refresh(products,demo)
+    if(!compare){
+      compare=createCompare({
+        root:$('#compare'),icon,price,itemPrice,shop,nameOf,cardName,corner,photo,
+        tierMark,newBadge,spark,chinaDate,dateLabel,find,detail,openStudio,notify,match,search,
+        onChange:updateCompareBadge
+      })
+    }
+    studio.refresh(products)
+    compare.refresh(products)
     if(location.hash==='#studio'&&page!=='studio')return openStudio()
+    if(location.hash==='#compare'&&page!=='compare')return openCompare()
     render()
   } catch {
     $('#status').textContent='加载失败'
@@ -95,6 +150,16 @@ function favorite(p) {
   const on=saved.has(p.id)
   return `<button class="love ${on?'on':''}" data-save="${p.id}" aria-label="${on?'取消收藏':'收藏'} ${nameOf(p)}" aria-pressed="${on}">${icon('heart')}</button>`
 }
+function compareButton(p) {
+  const on=!!compare?.has(p.id)
+  return `<button class="compare-btn ${on?'on':''}" data-compare="${p.id}" title="${on?'已加入对比，点击移出':'加入对比'}" aria-label="${on?'移出对比':'加入对比'} ${nameOf(p)}" aria-pressed="${on}">${icon('compare')}</button>`
+}
+function updateCompareBadge(info) {
+  const el=$('nav [data-action="compare"] .nav-count')
+  if(!el)return
+  el.textContent=info.total
+  el.hidden=!info.total
+}
 function spark(arr) {
   const values=arr.filter(Boolean)
   if (values.length<2) return ''
@@ -104,16 +169,18 @@ function spark(arr) {
 }
 function profileFacts(p,detail=false) {
   const link=(href,text)=>`<a href="${href}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`
-  const date=`<time datetime="${p.announced}">${dateLabel(p.announced)}</time>`
+  const date=p.announced?`<time datetime="${p.announced}">${dateLabel(p.announced)}</time>`:'待核实'
+  const source=p.releaseUrl || p.announcement
   const release=p.announcedBy?'不晚于 '+date:date
   const facts=[
     ['所属系列',p.brand+' · '+p.series],
-    ['发布时间',detail&&p.announcement?link(p.announcement,release):release]
+    ['发布时间',detail&&source?link(source,release):release]
   ]
   if(!p.camera)facts.push(['焦段',p.focalLength],['最大光圈',p.aperture])
   if(detail&&p.camera)facts.push(
-    !p.announcement&&['日本上市',link('https://kakaku.com/item/'+p.reference+'/spec/',dateLabel(p.date))],
+    !p.announcement&&p.date&&['日本上市',link('https://kakaku.com/item/'+p.reference+'/spec/',dateLabel(p.date))],
     ['机身类型',p.kind],
+    p.lens&&['内置镜头',p.lens],
     p.weight&&['机身重量',p.weight+' g'],
     p.size&&['尺寸（宽 × 高 × 厚）',p.size.replaceAll('x',' × ')+' mm'],
     p.discontinued&&['生产状态',link(p.discontinued,'已停产（日本官网）')]
@@ -161,37 +228,39 @@ function productCard(p,scope,front,extra='') {
   </article>`
 }
 function cardPhoto(p) {
-  return `<div class="photo">${photo(p)}<span class="series-label">${corner(p)}<span>${p.series}</span></span>${tierMark(p.tier)}</div>`
+  const brand=!p.camera?`<span class="card-brand">${p.brand}</span>`:''
+  const series=p.camera||p.series!==p.mount?`<span class="series-name">${p.series}</span>`:''
+  return `<div class="photo">${photo(p)}<span class="series-label">${corner(p)}${brand}${series}</span>${tierMark(p.tier)}${newBadge(p)}</div>`
 }
 function cardSpecs(p) {
-  return `<div class="specs">${p.format}<span>·</span>${p.spec}${p.camera?'<span>·</span>'+p.year:''}</div>`
+  return `<div class="specs">${p.format}<span>·</span>${p.spec}${p.year?'<span>·</span>'+p.year:''}</div>`
 }
 function studioCard(p,scope) {
   if(scope==='stock')return productCard(p,scope,`
     <button class="inspect" data-detail="${p.id}" title="拖入画板或点击查看详情">
-      <span class="photo">${photo(p)}${corner(p)}${tierMark(p.tier)}</span>
-      <span>${nameOf(p)}<small>${p.year?p.year+' · ':''}${price(p.price)}</small></span>
+      <span class="photo">${photo(p)}${corner(p)}${tierMark(p.tier)}${newBadge(p)}</span>
+      <span>${nameOf(p)}<small>${p.camera?(p.year?p.year+' · ':''):p.brand+' · '}${itemPrice(p)}</small></span>
     </button>${flipButton(p)}`)
   return productCard(p,scope,`
     ${cardPhoto(p)}
     <h3><button class="card" data-inspect="${p.id}" aria-label="查看 ${nameOf(p)} 详情">${cardName(p)}</button></h3>
     ${cardSpecs(p)}
-    <div class="piece-price"><strong>${price(p.price)}</strong>${flipButton(p)}</div>`)
+    <div class="piece-price"><strong>${itemPrice(p)}</strong>${flipButton(p)}</div>`)
 }
 function card(p,i) {
   const delta = p.change
   const dir=delta<0?'fall':delta>0?'rise':'flat'
   const rate=delta==null?'':`<span class="delta" title="较七日前">${delta?icon(dir):''}${Math.abs(delta).toFixed(1)}%</span>`
-  const trend=page==='rank'?`<b class="badge">${i+1}</b>`:spark(p.trend)
+  const trend=page==='rank'?`<b class="badge">${i+1}</b>`:p.used?'':spark(p.trend)
   return productCard(p,'catalog-card',`
     ${cardPhoto(p)}
     <div class="info">
       <h3><button data-detail="${p.id}" class="card" aria-label="查看 ${nameOf(p)} 详情">${cardName(p)}</button></h3>
       ${flipButton(p)}
       ${cardSpecs(p)}
-      <div class="quote">${p.price?'<strong>'+price(p.price)+'</strong>':'<span class="unpriced">暂无报价</span>'}${rate}${trend}</div>
+      <div class="quote">${p.displayPrice?'<strong>'+itemPrice(p)+'</strong>':'<span class="unpriced">暂无报价</span>'}${rate}${trend}</div>
     </div>
-    ${favorite(p)}`,dir)
+    ${favorite(p)}${compareButton(p)}`,dir)
 }
 function openStudio(p) {
   if(dialog.open)dialog.close()
@@ -204,20 +273,35 @@ function openStudio(p) {
   }
   if(p)studio.add(p)
 }
+function openCompare(p) {
+  if(dialog.open)dialog.close()
+  if(page!=='compare') {
+    if(location.hash!=='#compare')window.history.pushState(null,'','#compare')
+    page='compare'
+    search.value=''
+    render()
+  }
+  compare.enter(p)
+  window.scrollTo(0,0)
+}
 window.addEventListener('popstate',()=>{
   if(!studio)return
   dialog.close()
   if(location.hash==='#studio')openStudio()
+  else if(location.hash==='#compare')openCompare()
   else {page='home';search.value='';render()}
 })
 function render() {
   const editing=page==='studio'
-  $('main').hidden=editing
+  const comparing=page==='compare'
+  $('main').hidden=editing||comparing
   $('#studio').hidden=!editing
+  $('#compare').hidden=!comparing
   document.body.classList.toggle('editing',editing)
   $('nav [data-action="kit"]').classList.toggle('active',editing)
+  $('nav [data-action="compare"]').classList.toggle('active',comparing)
   $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page))
-  if(editing)return
+  if(editing||comparing)return
   const home=page==='home'
   $('.hero').hidden=!home || !!search.value
   $('#pageTitle').hidden=home
@@ -225,15 +309,27 @@ function render() {
   $$('[data-type]').forEach(b=>b.classList.toggle('active',b.dataset.type===(camera?'camera':'lens')))
   const pool=products.filter(p=>(page!=='saved'||saved.has(p.id))&&(page!=='rank'||p.change<0)&&match(p,search.value))
   const typed=pool.filter(p=>p.camera===camera)
-  const brands = [...new Set(typed.map(p=>p.brand))]
-  if(brand&&!brands.includes(brand)) brand=''
-  $('#brands').innerHTML=['',...brands].map(b=>`<button data-brand="${b}" aria-pressed="${b===brand}" class="${b===brand?'selected':''}">${b || '全部品牌'}</button>`).join('')
-  const family=typed.filter(p=>!brand||brand===p.brand)
+  const typedBrands=[...new Set(typed.map(p=>p.brand))]
+  if(brand&&!typedBrands.includes(brand)) brand=''
+  const typedMounts=[...new Set(typed.map(p=>p.mount))]
+  if(camera||(mount&&!typedMounts.includes(mount))) mount=''
+  if(brand&&mount&&!typed.some(p=>p.brand===brand&&p.mount===mount)) mount=''
+  const brands=[...new Set(typed.filter(p=>!mount||p.mount===mount).map(p=>p.brand))]
+  const mounts=camera?[]:[...new Set(typed.filter(p=>!brand||p.brand===brand).map(p=>p.mount))]
+  const showMounts=!camera&&mounts.length>0
+  $('#brands').innerHTML=(showMounts?'<span class="filter-label">品牌</span>':'')
+    +['',...brands].map(b=>`<button data-brand="${b}" aria-pressed="${b===brand}" class="${b===brand?'selected':''}">${b || '全部品牌'}</button>`).join('')
+  $('#mounts').innerHTML=showMounts?'<span class="filter-label">卡口</span>'
+    +['',...mounts].map(m=>`<button data-lens-mount="${m}" data-mount="${m}" aria-pressed="${m===mount}" class="${m===mount?'selected':''}">${m || '全部卡口'}</button>`).join(''):''
+  const family=typed.filter(p=>(!brand||brand===p.brand)&&(!mount||mount===p.mount))
   const eligible=family.filter(p=>!camera||((!era.value||eraMatches[era.value](p))&&(!retired.checked||p.discontinued)))
   const groups=Map.groupBy(family,p=>p.series)
   const counts=Map.groupBy(eligible,p=>p.series)
+  const seriesList=[...groups.keys()]
+  if(camera) seriesList.sort((a,b)=>(groups.get(a)[0].seriesOrder??1e9)-(groups.get(b)[0].seriesOrder??1e9)
+    || a.localeCompare(b,'zh-CN',{numeric:true}))
   if(!brand||!groups.has(series))series=''
-  $('#series').innerHTML=brand?['',...groups.keys()].map(s=>
+  $('#series').innerHTML=brand?['',...seriesList].map(s=>
     `<button data-series="${s}" aria-pressed="${s===series}">${s||'全部系列'}<small>${s?counts.get(s)?.length??0:eligible.length}</small></button>`).join(''):''
   $('#criteria').innerHTML=Object.entries(filters).map(([k,v])=>`<button data-remove="${k}">${k==='max'?'≤ '+price(v):k==='tier'?v+' 级':v}${icon('close')}</button>`).join('')
   $('#filters').classList.toggle('filtered',!!Object.keys(filters).length)
@@ -245,17 +341,18 @@ function render() {
     if(!camera&&sort.value===value)sort.value='default'
   }
   const list=eligible.filter(p=>(!series||series===p.series)
-    && Object.entries(filters).every(([k,v])=>k==='max'?p.price&&p.price<=v:p[k]===v))
+    && Object.entries(filters).every(([k,v])=>k==='max'?p.displayPrice&&p.displayPrice<=v:p[k]===v))
   const order=page==='rank'?'drop':sort.value
   if(order==='newest'||order==='oldest'||(order==='default'&&camera&&brand)){
-    list.sort((a,b)=>a.date.localeCompare(b.date)*(order==='oldest'?1:-1))
+    list.sort((a,b)=>!a.date?Number(!!b.date):!b.date?-1:a.date.localeCompare(b.date)*(order==='oldest'?1:-1))
   }else if(order!=='default') {
-    const key=order==='drop'?'change':'price'
+    const key=order==='drop'?'change':'displayPrice'
     list.sort((a,b)=>a[key]==null?(b[key]==null?0:1):b[key]==null?-1:(a[key]-b[key])*(order==='costly'?-1:1))
   }else if(!brand){
     // Give each brand a spot before repeating one in the default view.
     const featured=new Set([...Map.groupBy(list,p=>p.brand).values()].map(group=>group[0]))
-    list.sort((a,b)=>Number(featured.has(b))-Number(featured.has(a)))
+    list.sort((a,b)=>Number(b.isNew)-Number(a.isNew) ||
+      (a.isNew?b.announced.localeCompare(a.announced):Number(featured.has(b))-Number(featured.has(a))))
   }
   $('#resultCount').textContent=`${list.length} 款${camera?'机身':'镜头'}`
   $('#more').hidden=list.length<=limit
@@ -321,7 +418,7 @@ async function showKit(kit) {
   const sides=['正面','背面']
   let blobs
   try {
-    blobs=await kitImages(kit,{price,nameOf,shops,demo})
+    blobs=await kitImages(kit,{price,nameOf,shops})
   } catch {
     status.textContent='套装图片生成失败，请关闭后重试。'
     return
@@ -372,18 +469,19 @@ function tierGuide() {
     aria-label="${body.tier} 级，机身${tierRange(body)}，镜头${tierRange(lenses[i])}">
     ${tierMark(body.tier)}<span>${from(body)}</span><span>${from(lenses[i])}</span>
     ${icon(filters.tier===body.tier?'check':'arrow')}</button>`).join('')
-  show('卡牌等级',`<p>等级仅代表当前最低有效报价所在的价位。暂无报价的卡片保留白边。</p>
+  show('卡牌等级',`<p>等级按淘宝、京东最低有效报价划分。仅有二手参考价或暂无报价的卡片保留白边。</p>
     <div class="tier-list ${camera?'for-camera':'for-lens'}">
       <div><span>等级</span><span>机身</span><span>镜头</span></div>${rows}
     </div>
     <small>点选等级筛选${camera?'机身':'镜头'}，再次点选可取消。</small>`,'small tier-guide')
 }
 function filterModal() {
-  const list=products.filter(p=>p.camera===camera&&(!brand||p.brand===brand)&&(!series||p.series===series))
-  const choices=(label,key)=>`<label>${label}<select name="${key}"><option value="">不限</option>
-    ${[...new Set(list.map(p=>p[key]))].map(v=>`<option ${filters[key]===v?'selected':''}>${v}</option>`).join('')}</select></label>`
+  const base=products.filter(p=>p.camera===camera&&(!brand||p.brand===brand)&&(!series||p.series===series))
+  const list=camera?base:base.filter(p=>!mount||p.mount===mount)
+  const choices=(label,key,source=list,current=filters[key])=>`<label>${label}<select name="${key}"><option value="">不限</option>
+    ${[...new Set(source.map(p=>p[key]))].map(v=>`<option ${current===v?'selected':''}>${v}</option>`).join('')}</select></label>`
   show('筛选器材',`<form id="filterForm">
-    ${choices('画幅','format')}${choices('卡口','mount')}
+    ${choices('画幅','format')}${choices('卡口','mount',base,camera?filters.mount:mount)}
     ${camera?choices('机身类型','kind'):choices('镜头类型','spec')}
     <label>卡牌等级<select name="tier"><option value="">不限</option>
       ${tierRanges(camera).map(range=>`<option value="${range.tier}" ${filters.tier===range.tier?'selected':''}>${range.tier} · ${tierRange(range)}</option>`).join('')}
@@ -394,6 +492,10 @@ function filterModal() {
   $('#filterForm').onsubmit=e=>{
     e.preventDefault()
     filters=Object.fromEntries([...new FormData(e.target)].filter(([,v])=>v))
+    if(!camera){
+      mount=filters.mount||''
+      delete filters.mount
+    }
     if(filters.max) filters.max *= 100
     dialog.close()
     limit=batch
@@ -450,19 +552,23 @@ async function history(p,days) {
 function detail(p,from) {
   const rows=Object.keys(shops).map(s=>{
     const o=p.offers[s]
-    const target=(s==='jd'?'https://search.jd.com/Search?keyword=':'https://s.taobao.com/search?q=')+encodeURIComponent(nameOf(p)+(p.camera?' 单机身':' 镜头'))
+    const target=(s==='jd'?'https://search.jd.com/Search?keyword=':'https://s.taobao.com/search?q=')+encodeURIComponent(nameOf(p)+(p.camera?(p.fixedLens?' 相机':' 单机身'):' 镜头'))
     return `<div class="offer">${shop(s)}<strong>${price(o?.cents)}</strong>
-      <small>${o?.stale?'已过期 ':''}${!demo&&o?chinaDate(o.at):''}</small>
+      <small>${o?(o.stale?'已过期 ':'')+chinaDate(o.at):''}</small>
       <a href="${target}" target="_blank" rel="noopener noreferrer">去搜索 ${icon('arrow')}</a></div>`
   }).join('')
   const label=page==='studio'?(studio.has(p.id)?'在画板中定位':'加入画板'):'搭配'+(p.camera?'镜头':'机身')
-  const showHistory=!demo||Object.keys(p.offers).length>0
+  const showHistory=Object.keys(p.offers).length>0
   show('器材详情',`<div class="summary"><div class="photo" data-mount="${p.mount}">${photo(p)}${corner(p)}</div>
     <div><h2>${nameOf(p)}</h2><div class="specs">${specs(p)}</div></div>${favorite(p)}</div>
+    ${usedDetails(p)}
     <dl class="facts">${profileFacts(p,true)}</dl>
-    <h3>平台比价 <small>${demo?'演示数据':'以结算价为准'}</small></h3>${rows}
+    <h3>平台比价 <small>以结算价为准</small></h3>${rows}
     ${showHistory?`<div class="graphTitle"><h3>价格走势</h3><div class="period">${[7,30,90].map(d=>`<button data-days="${d}" data-id="${p.id}">${d} 天</button>`).join('')}</div></div>
-    <div id="chart"></div>`:''}<button class="primary wide" data-kit="${p.id}">${label} ${icon('arrow')}</button>`,'detail',from?.closest('article')||from,p)
+    <div id="chart"></div>`:''}<div class="detail-actions">
+      <button class="${p.fixedLens?'primary wide':'secondary'} ${compare?.has(p.id)?'on':''}" data-compare-open="${p.id}">${icon('compare')}${compare?.has(p.id)?'查看对比':'加入对比'}</button>
+      ${p.fixedLens?'':`<button class="primary wide" data-kit="${p.id}">${label} ${icon('arrow')}</button>`}
+    </div>`,'detail',from?.closest('article')||from,p)
   if(showHistory)history(p,30)
 }
 document.addEventListener('click',e=>{
@@ -473,6 +579,13 @@ document.addEventListener('click',e=>{
   if(d.action==='retry')return load()
   if(!products.length)return
   if(d.action==='kit'||d.kit)return openStudio(find(d.kit))
+  if(d.action==='compare')return openCompare()
+  if(d.compareOpen)return openCompare(find(d.compareOpen))
+  if(d.compare){
+    compare.toggle(find(d.compare))
+    if(page!=='studio'&&page!=='compare')render()
+    return
+  }
   if(d.action==='filter')return filterModal()
   if(d.action==='tiers')return tierGuide()
   if(d.flip)return flipCard(btn)
@@ -497,7 +610,7 @@ document.addEventListener('click',e=>{
     if(dialog.open)btn.outerHTML=favorite(find(d.save))
     else notify(saved.has(d.save)?'已加入我的收藏':'已取消收藏')
   } else if(d.page) {
-    if(page==='studio')window.history.pushState(null,'',location.pathname+location.search)
+    if(page==='studio'||page==='compare')window.history.pushState(null,'',location.pathname+location.search)
     page=d.page
     search.value=brand=''
     camera=page!=='saved'||!saved.size||products.some(p=>p.camera&&saved.has(p.id))
@@ -512,6 +625,10 @@ document.addEventListener('click',e=>{
     brand=d.brand
     series=''
     filters={}
+  } else if('lensMount' in d) {
+    mount=d.lensMount
+    series=''
+    filters={}
   } else if('series' in d){
     series=d.series
     filters={}
@@ -521,6 +638,7 @@ document.addEventListener('click',e=>{
 })
 search.oninput=()=>{
   if(page==='studio')return studio.search()
+  if(page==='compare')return compare.search()
   limit=batch
   resetFilters()
   brand=''
@@ -539,4 +657,4 @@ document.addEventListener('keydown',e=>{
   }
 })
 load()
-setInterval(()=>{if(!demo&&!dialog.open&&!document.hidden)load()},60000)
+setInterval(()=>{if(!dialog.open&&!document.hidden)load()},60000)

@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from './catalog.js'
-import { pairing, total, kitQuote, layout, boardPoint, screenPoint, nodeSize } from './public/studio.js'
+import { pairing, mountFamily, total, kitQuote, layout, boardPoint, screenPoint, nodeSize } from './public/studio.js'
 
 const find=id=>catalog.find(p=>p.id===id)
 test('connections only pair a body with a lens that covers its sensor',()=>{
   for(const a of catalog){
     for(const b of catalog){
       const link=pairing(a,b)
-      if(a.camera===b.camera||a.mount!==b.mount){
+      if(a.camera===b.camera||a.fixedLens||b.fixedLens||mountFamily(a.mount)!==mountFamily(b.mount)){
         assert.equal(link,null)
       }else{
         const [body,lens]=a.camera?[a,b]:[b,a]
@@ -23,6 +23,11 @@ test('connections only pair a body with a lens that covers its sensor',()=>{
   assert.equal(pairing(find('a74'),find('e1655g')),null)
   assert.deepEqual(pairing(find('a6400'),find('e1655g')),['a6400','e1655g'])
   assert.equal(pairing(find('r5'),find('rfs1815')),null)
+  assert.deepEqual(pairing(find('r7'),find('rfs1815')),['r7','rfs1815'])
+  assert.deepEqual(pairing(find('r7'),find('rf24')),['r7','rf24'])
+  assert.equal(pairing(find('eos5d4'),find('rfs1815')),null)
+  assert.equal(pairing(find('rx100m7'),find('fe24')),null)
+  assert.equal(pairing(find('zv1m2'),find('e1655g')),null)
   assert.equal(pairing(find('a74'),find('xt50')),null)
 })
 test('pair prices stay on one platform and ignore missing or expired quotes',()=>{

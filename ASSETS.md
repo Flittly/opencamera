@@ -222,7 +222,7 @@
 
 ## 历史机身和新增卡口
 
-[机身目录](cameras.json) 中的 `reference` 是 [価格.com](https://kakaku.com/camera/digital-slr-camera/itemlist.aspx?pdf_so=d2&pdf_ob=0) 商品编号。新增机身图按 `public/assets/{id}.jpg` 保存，商品页为 `https://kakaku.com/item/{reference}/`。日本上市日期、机身尺寸和裸机重量以对应规格页为参考。哈苏 X1D-50c 的发布年份来自[品牌历史](https://master.hasselblad.com/about/history/x1d-first-mirrorless-medium-format-camera/)。停产记录的 `discontinued` 字段保留日本厂商页面链接。
+[机身目录](cameras.json) 中的 `reference` 是 [価格.com](https://kakaku.com/camera/digital-slr-camera/itemlist.aspx?pdf_so=e2&pdf_ob=0) 商品编号。新增机身图按 `public/assets/{id}.jpg` 保存，商品页为 `https://kakaku.com/item/{reference}/`。日本上市日期、机身尺寸和裸机重量以对应规格页为参考。哈苏 X1D-50c 的发布年份来自[品牌历史](https://master.hasselblad.com/about/history/x1d-first-mirrorless-medium-format-camera/)。停产记录的 `discontinued` 字段保留日本厂商页面链接。
 
 两张徕卡照片使用 Wikimedia Commons 提供的 500 像素缩略图，均按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 许可使用。
 
@@ -240,7 +240,7 @@
 
 ## 机身系列背景
 
-[系列背景目录](public/assets/series/) 收录 80 张 WebP。每个品牌下的每个系列对应一个场景，[映射表](camera-notes/scenes.js) 中的值为图片文件名（省略扩展名）。场景按拍摄题材和品牌风格选择，例如索尼 α7S 配夜间霓虹，尼康 Z9 配高山滑雪，富士 X-T 配樱花与富士山，哈苏 X2D 配北欧峡湾。这些图片仅用于卡片装饰，均由内置 imagegen 生成，不代表相应相机的实拍样张。
+[系列背景目录](public/assets/series/) 收录 84 张机身 WebP。每个品牌下的每个系列对应一个场景，[映射表](camera-notes/scenes.js) 中的值为图片文件名（省略扩展名）。场景按拍摄题材和品牌风格选择，例如索尼 α7S 配夜间霓虹，尼康 Z9 配高山滑雪，富士 X-T 配樱花与富士山，哈苏 X2D 配北欧峡湾。这些图片仅用于卡片装饰，不代表相应相机的实拍样张。原有 80 张由内置 imagegen 生成，新增 4 张来自 Unsplash 的 [high-ridge](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=560&h=370&fit=crop&fm=webp&q=83)、[alpine-lake](https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=560&h=370&fit=crop&fm=webp&q=83)、[concrete](https://images.unsplash.com/photo-1487958449943-2429e8be8625?w=560&h=370&fit=crop&fm=webp&q=83)、[forest-road](https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=560&h=370&fit=crop&fm=webp&q=83)。
 
 每批生成一张 4 × 4 图集，按行从左到右拆分，裁去每格边缘 5 像素，以质量 85 编码为 374 × 246 的 WebP。下方每批的提示词由公共段落和该批的四行场景描述拼接而成。
 

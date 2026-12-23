@@ -1,23 +1,31 @@
 import { DatabaseSync } from 'node:sqlite'
 import { catalog } from './catalog.js'
+import { isNewCamera, releaseWindow } from './camera-releases.js'
 
 const day = 86400000
 export const dateKey = time => new Date(time+28800000).toISOString().slice(0,10)
 export const sources = ['jd','tb']
 
-export function makeListings(mapping, demo) {
-  const listings = []
+// Only listings explicitly mapped to a marketplace product ID are collected.
+// An empty mapping is valid: the site still runs and reports no marketplace quotes.
+export function makeListings(mapping) {
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+    throw Error('listings.json 应为以器材 ID 为键的对象')
+  }
   for (const id of Object.keys(mapping)) {
     if (!catalog.some(p=>p.id === id)) throw Error('未知器材 '+id)
   }
-  for (const {id,base} of catalog) {
-    if (demo && !base) continue
+  const listings = []
+  for (const {id} of catalog) {
+    const entry = mapping[id]
+    if (!entry) continue
+    if (typeof entry !== 'object' || Array.isArray(entry)) throw Error('商品配置应为对象 '+id)
     for (const source of sources) {
-      const external = demo ? id : mapping[id]?.[source]
+      const external = entry[source]
       if (!external) continue
       const valid = source === 'jd' ? /^\d+$/ : /^[a-zA-Z0-9_=-]+$/
-      if (!demo && (typeof external !== 'string' || !valid.test(external) ||
-        listings.some(l=>l.source===source && l.external===external))) {
+      if (typeof external !== 'string' || !valid.test(external) ||
+        listings.some(l=>l.source===source && l.external===external)) {
         throw Error('商品标识无效或重复 '+id+' '+source)
       }
       listings.push({id,source,external})
@@ -41,6 +49,7 @@ export function openStore(file, listings, ttl) {
   const raw = db.prepare('SELECT date,at,cents '+where+' ORDER BY at')
   // SQLite's single MAX selects the other fields from that same row.
   const latestByDay = db.prepare('SELECT date,MAX(at) AS at,cents '+where+' GROUP BY date ORDER BY date')
+  const latestSample = db.prepare('SELECT MAX(at) AS at FROM quotes WHERE source=?')
 
   function history(id,days,now,detail=false) {
     const start = Date.parse(dateKey(now)+'T00:00:00+08:00')-(days-1)*day
@@ -58,6 +67,7 @@ export function openStore(file, listings, ttl) {
   }
 
   function products(now) {
+    const window = releaseWindow(dateKey(now))
     const dates = Array.from({length:30},(_,i)=>dateKey(now-(29-i)*day))
     return catalog.map(({base,...p})=>{
       const offers = history(p.id,30,now)
@@ -71,28 +81,13 @@ export function openStore(file, listings, ttl) {
       const week = daily[dates.at(-8)]
       const change = price && week ? (price-week)/week*100 : null
       const trend = dates.map(date=>daily[date]??null)
-      return {...p,price,change,trend,offers}
+      return {...p,isNew:isNewCamera(p,window),price,change,trend,offers}
     })
   }
 
-  function seed(now) {
-    const today = Date.parse(dateKey(now)+'T00:00:00+08:00')
-    db.exec('BEGIN')
-    for (const [index,p] of catalog.entries()) {
-      const direction = [-1,-1,1,-1,1,-1][index%6]
-      if (!p.base) continue
-      for (const l of byProduct.get(p.id)??[]) {
-        const extra = (l.source==='jd') !== (index%3===1) ? Math.floor(p.base*.025) : 0
-        for (let i=89;i>=0;i--) {
-          const at = today-i*day
-          const noise = Math.sin(at/day*7.61+index*45+extra)*354.7
-          const diff = i ? Math.round(p.base*((noise-Math.floor(noise)-.5)*.026
-            + Math.sin(i*.75+index)*.008-direction*Math.min(i,30)*.0026)/10)*10 : 0
-          save(l,(p.base+extra+diff)*100,at)
-        }
-      }
-    }
-    db.exec('COMMIT')
+  function lastAt(source) {
+    return latestSample.get(source)?.at ?? null
   }
-  return {save,history,products,seed,close:()=>db.close()}
+
+  return {save,history,products,lastAt,close:()=>db.close()}
 }

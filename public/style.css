@@ -9,7 +9,7 @@ svg{display:inline-block;flex:none;width:20px;height:20px;stroke:currentColor;st
 :focus-visible{outline:2px solid #6596da;outline-offset:2px}
 .wrap{width:min(89%,1320px);margin-inline:auto}
 header{border-bottom:1px solid #eff0f2}
-.head,nav,.logo,.search,.toolbar,.tabs,.tools,.brands,.quote,.delta,.modalTitle,.offer,.actions,.summary,.graphTitle,.stats,.period,#criteria,.specs{display:flex;align-items:center}
+.head,nav,.logo,.search,.toolbar,.tabs,.tools,.brands,.mounts,.quote,.delta,.modalTitle,.offer,.actions,.summary,.graphTitle,.stats,.period,#criteria,.specs{display:flex;align-items:center}
 .head{height:76px}
 .logo{font-weight:750;letter-spacing:-1.1px;font-size:24px;gap:9px;color:#101114}
 .logo img{width:37px}
@@ -55,8 +55,20 @@ h1{font-size:clamp(34px,3.15vw,49px);line-height:1.28;font-weight:700;letter-spa
 #filters svg{width:17px}
 .sort select{border:0;background:none;height:100%;padding:0 37px 0 14px;appearance:none;cursor:pointer;border-radius:10px}
 .sort svg{position:absolute;right:11px;pointer-events:none;width:16px}
-.brands,#criteria{gap:11px;flex-wrap:wrap}
+.brands,.mounts,#criteria{gap:11px;flex-wrap:wrap}
 .brands{padding:19px 0 12px}
+.brands:has(+.mounts:not(:empty)){padding-bottom:10px}
+.filter-label{font-size:12px;font-weight:600;color:#808792;flex:none;margin-right:2px;user-select:none}
+.mounts:empty{display:none}
+.mounts:not(:empty){gap:8px;padding:10px 0 13px;border-top:1px solid #eff0f2}
+.mounts button{height:31px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:600;gap:6px;background:white;border:1.5px solid #dfe3e8;color:#4a4f57;white-space:nowrap;transition:background .16s,color .16s,border-color .16s}
+.mounts button:hover{background:#f5f6f8;border-color:#c6ccd4}
+.mounts button[data-mount]:not([data-mount=""]){color:var(--mount);background:color-mix(in srgb,var(--mount) 6%,white);border-color:color-mix(in srgb,var(--mount) 30%,white)}
+.mounts button[data-mount]:not([data-mount=""]):before{content:'';width:7px;height:7px;border-radius:50%;background:var(--mount);flex:none}
+.mounts button[data-mount]:not([data-mount=""]):hover{background:color-mix(in srgb,var(--mount) 13%,white);border-color:var(--mount)}
+.mounts button.selected,.mounts button.selected:hover{background:var(--ink);border-color:var(--ink);color:white}
+.mounts button[data-mount]:not([data-mount=""]).selected,.mounts button[data-mount]:not([data-mount=""]).selected:hover{background:var(--mount);border-color:var(--mount);color:white}
+.mounts button[data-mount]:not([data-mount=""]).selected:before{background:white}
 #series:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:0 0 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
 #series button{padding:6px 11px;gap:6px;font-size:13px;border-radius:8px;color:#515964;white-space:nowrap}
 #series button:hover{background:var(--pale)}
@@ -72,6 +84,22 @@ h1{font-size:clamp(34px,3.15vw,49px);line-height:1.28;font-weight:700;letter-spa
 #more{display:flex;margin:28px auto;padding:11px 28px;background:var(--pale);border-radius:12px;font-size:14px}
 #more:hover{background:#eceef0}
 .unpriced{color:var(--muted);font-size:14px;line-height:23px}
+.used-price{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.used-tag{font-size:11px;font-weight:600;letter-spacing:.05em;line-height:1.5;padding:1px 6px;border-radius:5px;background:#e5f4ef;color:#176753}
+.inspect .used-price{gap:4px}
+.inspect .used-tag{font-size:10px;padding:0 4px}
+.used-details{padding:14px 17px;border:1px solid #dcece6;border-radius:13px;margin-bottom:16px;background:#f8fcfa}
+.used-details>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.used-details strong{font-size:22px;line-height:1.2}
+.used-details a{color:#176753;font-size:13px}
+.used-details a:hover{text-decoration:underline}
+.used-details p{font-size:13px;margin:6px 0 1px}
+.used-details small,.used-details small a{font-size:12px;color:#687671}
+@media(max-width:410px){
+ .quote .used-price{gap:4px;font-size:16px}
+ .quote .used-tag{font-size:10px;padding:1px 4px}
+ .used-details{padding:12px}
+}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;background:var(--pale);padding:15px 18px;margin:0 0 20px;border-radius:14px;font-size:14px}
 .facts dt{color:#727985;font-size:12px}
 .facts dd{margin:3px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -102,6 +130,12 @@ article{--pad:18px;--radius:20px;display:grid;min-width:0;container-type:inline-
 .card:focus-visible{outline:none}
 .card-face:has(.card:focus-visible){outline:2px solid var(--mount);outline-offset:2px}
 .photo{display:grid;place-items:center;background:#f6f7f8;overflow:hidden}
+.new-badge{
+  position:absolute;right:10px;bottom:9px;z-index:1;padding:3px 8px;border-radius:20px;
+  color:white;background:#c33721;font:700 12px/1.25 system-ui,sans-serif;
+  box-shadow:0 1px 3px #54210f22;pointer-events:none
+}
+.piece .new-badge,.stock .new-badge{right:4px;bottom:4px;padding:2px 5px;font-size:10px}
 .photo img{mix-blend-mode:multiply;display:block;object-fit:contain;width:100%;height:100%;min-height:0;min-width:0}
 .card-front .photo img{position:absolute;width:67%;height:68%;top:26%;transition:transform .26s}
 .card-front .photo{
@@ -123,9 +157,11 @@ article{--pad:18px;--radius:20px;display:grid;min-width:0;container-type:inline-
   position:absolute;top:11px;background:#fffffff2;border:1px solid #ffffffb3;
   box-shadow:0 2px 6px #11192420
 }
-.series-label{display:flex;align-items:center;left:11px;max-width:calc(100% - 66px);padding:3px 10px 3px 3px;gap:7px;border-radius:50px;font:600 12px/1.2 Arial,"Microsoft YaHei",sans-serif}
-.series-label .mount{position:static;clip-path:none;width:auto;min-width:24px;height:24px;padding:0 5px;border-radius:20px;font-size:12px;letter-spacing:0;flex-shrink:0}
-.series-label span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-label{display:flex;align-items:center;left:11px;max-width:calc(100% - 66px);padding:3px 10px 3px 3px;gap:6px;border-radius:50px;font:600 12px/1.2 Arial,"Microsoft YaHei",sans-serif}
+.series-label .mount{position:static;clip-path:none;width:auto;min-width:24px;height:24px;padding:0 6px;border-radius:20px;font-size:12px;letter-spacing:0;flex-shrink:0}
+.series-label .card-brand{flex-shrink:0;white-space:nowrap;color:var(--ink);font-weight:700}
+.series-label .card-brand+.series-name{color:#5e6673;font-weight:500;padding-left:6px;border-left:1px solid #d5dae2}
+.series-label span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .love{display:grid;place-items:center;border-radius:50%;height:34px;width:34px;background:white;color:#6b717a;flex-shrink:0}
 article .love{right:11px;color:#333c48}
 .love:hover,.love.on{color:#e3525c}
@@ -277,6 +313,8 @@ output{position:absolute;top:0;pointer-events:none;padding:9px 15px;font-size:12
  .toolbar{height:47px}
  .brands{padding:15px 0 18px;flex-wrap:nowrap;overflow:auto;scrollbar-width:none}
  .brands button{height:32px;font-size:13px;white-space:nowrap;padding:0 15px}
+ .mounts:not(:empty){padding:9px 0 11px;flex-wrap:nowrap;overflow:auto;scrollbar-width:none;gap:6px}
+ .mounts button{height:28px;font-size:12px;padding:0 10px}
 }
 @media(max-width:600px){
  .head{gap:5px;padding-top:9px}
@@ -307,6 +345,9 @@ output{position:absolute;top:0;pointer-events:none;padding:9px 15px;font-size:12
  .toolbar{position:relative}
  #status{position:absolute;right:0;top:108px;font-size:11px;margin:0}
  .brands{margin-bottom:22px;padding:13px 0 14px}
+ .brands:has(+.mounts:not(:empty)){margin-bottom:0;padding:12px 0 9px}
+ .mounts:not(:empty){margin-bottom:22px;padding:9px 0 10px}
+ #catalog:has(.mounts:not(:empty)) #status{top:151px}
  #series:not(:empty){flex-wrap:nowrap;overflow:auto;gap:4px}
  #series button{font-size:12px;padding:6px 9px}
  .catalogMeta{font-size:12px;flex-wrap:wrap;gap:6px;margin-bottom:12px}
@@ -320,7 +361,8 @@ output{position:absolute;top:0;pointer-events:none;padding:9px 15px;font-size:12
  .card-face{--pad:10px;border-width:2px}
  article .love{width:28px;height:28px;top:6px;right:6px}
  .series-label{left:6px;top:6px;font-size:10px;gap:4px;padding:2px 6px 2px 2px;max-width:calc(100% - 46px)}
- .series-label .mount{font-size:10px;min-width:19px;height:19px;padding:0 4px}
+ .series-label .mount{font-size:10px;min-width:19px;height:19px;padding:0 5px}
+ .series-label .card-brand+.series-name{padding-left:4px}
  .badge{font-size:10px;padding:2px 5px}
  .love svg{width:15px}
  .card-front .photo{aspect-ratio:1.25}

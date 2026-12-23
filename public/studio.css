@@ -1,6 +1,7 @@
 /* Shared mount colors for the catalog and studio. */
 [data-mount="E"]{--mount:#ec6626}
 [data-mount="RF"]{--mount:#d93851}
+[data-mount="RF-S"]{--mount:#b82d52}
 [data-mount="X"]{--mount:#12866b}
 [data-mount="G"]{--mount:#8f5b16}
 [data-mount="Z"]{--mount:#356ddb}
@@ -12,10 +13,14 @@
 [data-mount="F"]{--mount:#966324}
 [data-mount="EF"]{--mount:#922335}
 [data-mount="EF-M"]{--mount:#a74496}
-[data-mount="EF-M"] .mount{font-size:calc(var(--cut)*.15);letter-spacing:0}
+[data-mount="固定"]{--mount:#5c6878}
+.photo[data-mount="EF-M"]>.mount,.photo[data-mount="RF-S"]>.mount,
+[data-mount="EF-M"] .photo>.mount,[data-mount="RF-S"] .photo>.mount{font-size:calc(var(--cut)*.15);letter-spacing:0}
+.photo[data-mount="固定"]>.mount,[data-mount="固定"] .photo>.mount{font-size:calc(var(--cut)*.2);letter-spacing:0}
 .photo{position:relative}
 .mount{--cut:58px;position:absolute;inset:0 auto auto 0;display:flex;align-items:center;justify-content:center;width:var(--cut);height:var(--cut);padding:0 calc(var(--cut)*.35) calc(var(--cut)*.35) 0;clip-path:polygon(0 0,100% 0,0 100%);background:var(--mount);color:white;font:bold calc(var(--cut)*.245)/1 Arial;letter-spacing:.02em;text-shadow:0 1px 2px #0002}
-[data-mount="M43"] .mount,[data-mount="XCD"] .mount{font-size:calc(var(--cut)*.175)}
+.photo[data-mount="M43"]>.mount,.photo[data-mount="XCD"]>.mount,
+[data-mount="M43"] .photo>.mount,[data-mount="XCD"] .photo>.mount{font-size:calc(var(--cut)*.175)}
 .summary .mount{--cut:34px}
 dialog.detail{overflow:visible;padding:0;background:none;box-shadow:none;transform-style:preserve-3d;animation:none}
 .front,.back{border-radius:22px;backface-visibility:hidden;box-shadow:0 22px 90px #0c182938}
@@ -64,6 +69,8 @@ dialog.detail{overflow:visible;padding:0;background:none;box-shadow:none;transfo
 .stock .card-front .photo img{pointer-events:none;top:17%;width:94%;height:68%}
 .item .mount{--cut:28px;font-size:8px}
 .item[data-mount="M43"] .mount,.item[data-mount="XCD"] .mount{font-size:6px}
+.item[data-mount="EF-M"] .mount,.item[data-mount="RF-S"] .mount{font-size:5.5px;letter-spacing:-.02em}
+.item[data-mount="固定"] .mount{font-size:6px;letter-spacing:0}
 .item .add,.stock .card-front .flip{position:absolute;right:7px;width:28px;height:28px;border-radius:8px;background:white;margin:0;border:1px solid #dedfe3}
 .item .add{top:7px}
 .stock .card-front .flip{right:5px;bottom:5px;padding:0}
@@ -109,7 +116,8 @@ dialog.detail{overflow:visible;padding:0;background:none;box-shadow:none;transfo
 .piece .card-front .photo img{top:max(32px,26%);height:min(68%,100% - 35px)}
 .piece img{pointer-events:none}
 .piece .series-label{top:6px;left:6px;gap:4px;padding:2px 7px 2px 2px;max-width:calc(100% - 49px);font-size:11px}
-.piece .series-label .mount{height:20px;min-width:20px;font-size:10px}
+.piece .series-label .mount{height:20px;min-width:20px;padding:0 5px;font-size:10px}
+.piece .series-label .card-brand+.series-name{padding-left:4px}
 .piece .card-front h3{padding:5px 11px 0;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
 .piece .specs{padding:0 11px;gap:5px;font-size:11px;margin-top:3px}
 .piece-price{display:flex;align-items:center;justify-content:space-between;margin:auto 11px 0;padding:5px 0 9px}
