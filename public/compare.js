@@ -1,3 +1,6 @@
+import { t, formatName, kindName, specName, mountLabel, seriesName, brandName } from './i18n.js'
+import { highlightText } from './highlights.js'
+
 export const MAX_COMPARE = 4
 const STORAGE_KEY = 'oc:compare:1'
 
@@ -244,17 +247,54 @@ export function compareRows(items, isCamera) {
 
 const PRESETS = {
   camera: [
-    { label: '主流全画幅四强', ids: ['a74', 'r62', 'z63', 's52'] },
-    { label: '高像素旗舰对比', ids: ['a7r5', 'r5', 'z8', 'gfx100s2'] },
-    { label: '热门 APS-C 对比', ids: ['xt5', 'a67', 'r7', 'z502'] },
-    { label: '索尼黑卡 & ZV 卡片机', ids: ['rx100m7', 'zv1m2', 'zv1', 'rx1rm3'] }
+    { key: 'cmpPreset1', label: '主流全画幅四强', ids: ['a74', 'r62', 'z63', 's52'] },
+    { key: 'cmpPreset2', label: '高像素旗舰对比', ids: ['a7r5', 'r5', 'z8', 'gfx100s2'] },
+    { key: 'cmpPreset3', label: '热门 APS-C 对比', ids: ['xt5', 'a67', 'r7', 'z502'] },
+    { key: 'cmpPreset4', label: '索尼黑卡 & ZV 卡片机', ids: ['rx100m7', 'zv1m2', 'zv1', 'rx1rm3'] }
   ],
   lens: [
-    { label: '四家 24-70mm F2.8', ids: ['fe24', 'rf24', 'z2470s', 'l2470'] },
-    { label: '四家 50mm F1.8', ids: ['fe50', 'rf50', 'z50', 'l50'] },
-    { label: '佳能 RF-S 三支对比', ids: ['rfs1018', 'rfs1815', 'rfs5521'] },
-    { label: 'RF 第三方手动定焦', ids: ['lw15', 'lw10', 'tt90125', 'by5518'] }
+    { key: 'cmpLensPreset1', label: '四家 24-70mm F2.8', ids: ['fe24', 'rf24', 'z2470s', 'l2470'] },
+    { key: 'cmpLensPreset2', label: '四家 50mm F1.8', ids: ['fe50', 'rf50', 'z50', 'l50'] },
+    { key: 'cmpLensPreset3', label: '佳能 RF-S 三支对比', ids: ['rfs1018', 'rfs1815', 'rfs5521'] },
+    { key: 'cmpLensPreset4', label: 'RF 第三方手动定焦', ids: ['lw15', 'lw10', 'tt90125', 'by5518'] }
   ]
+}
+
+// Row translation for display only. compareRows() itself keeps canonical values for tests and logic.
+function localizeRows(rows, items, isCamera) {
+  const labelKeys = {
+    price: 'cmpLabelPrice', tb: 'cmpLabelTb', jd: 'cmpLabelJd', used: 'cmpLabelUsed', change: 'cmpLabelChange',
+    tier: 'cmpLabelTier', brand: 'cmpLabelBrand', mount: 'cmpLabelMount',
+    format: isCamera ? 'cmpLabelFormatCam' : 'cmpLabelFormatLens', mp: 'cmpLabelMp', kind: 'cmpLabelKind',
+    lens: 'cmpLabelLens', weight: 'cmpLabelWeight', size: 'cmpLabelSize', announced: 'cmpLabelAnnounced',
+    date: 'cmpLabelSaleDate', status: 'cmpLabelStatus', spec: 'cmpLabelSpec', focal: 'cmpLabelFocal',
+    aperture: 'cmpLabelAperture', highlight: 'cmpLabelHighlight'
+  }
+  const groupKeys = {
+    '价格与行情': 'cmpGroupPrice', '核心规格': 'cmpGroupCore', '体积与发布': 'cmpGroupSize',
+    '发布与特点': 'cmpGroupRelease', '主要特点': 'cmpLabelHighlight'
+  }
+  const badgeKeys = {
+    '最低': 'cmpBadgeMin', '更低': 'cmpBadgeLower', '更大画幅': 'cmpBadgeBiggerFmt', '更高': 'cmpBadgeHigher',
+    '最轻': 'cmpBadgeLightest', '更紧凑': 'cmpBadgeCompact', '最新': 'cmpBadgeNewest', '更大光圈': 'cmpBadgeWiderAp'
+  }
+  return rows.map(row => {
+    let values = row.values
+    if (row.key === 'brand') values = items.map(p => `${brandName(p.brand)} · ${seriesName(p.series)}`)
+    else if (row.key === 'format') values = items.map(p => formatName(p.format))
+    else if (row.key === 'kind') values = items.map(p => kindName(p.kind) || '—')
+    else if (row.key === 'lens') values = items.map(p => p.lens || t('cmpSwappable'))
+    else if (row.key === 'spec') values = items.map(p => specName(p.spec, false) || '—')
+    else if (row.key === 'mp') values = row.values.map((v, i) => row.raw[i] ? t('cmpMpUnit', { n: row.raw[i] }) : '—')
+    else if (row.key === 'highlight') values = items.map(p => highlightText(p) || '—')
+    return {
+      ...row,
+      label: labelKeys[row.key] ? t(labelKeys[row.key]) : row.label,
+      group: groupKeys[row.group] ? t(groupKeys[row.group]) : row.group,
+      badge: badgeKeys[row.badge] ? t(badgeKeys[row.badge]) : row.badge,
+      values
+    }
+  })
 }
 
 export function createCompare({
@@ -302,7 +342,7 @@ export function createCompare({
     switch (row.kind) {
       case 'price': {
         const p = v
-        if (!p.displayPrice) return '<span class="cmp-muted">暂无报价</span>'
+        if (!p.displayPrice) return `<span class="cmp-muted">${t('noQuote')}</span>`
         const minPrice = Math.min(...row.raw.filter(n => typeof n === 'number'))
         const delta = !isBest && row.raw.filter(n => typeof n === 'number').length >= 2 && p.displayPrice > minPrice
           ? `<small class="cmp-sub">+${price(p.displayPrice - minPrice)}</small>` : ''
@@ -313,12 +353,14 @@ export function createCompare({
         const src = row.kind === 'offer-tb' ? 'tb' : 'jd'
         const o = v.offers?.[src]
         if (!o) return '<span class="cmp-muted">—</span>'
-        return `<div class="cmp-val"><span>${price(o.cents)}</span>${mark}</div><small class="cmp-sub">${o.stale ? '已过期 ' : ''}${chinaDate(o.at)}</small>`
+        return `<div class="cmp-val"><span>${price(o.cents)}</span>${mark}</div><small class="cmp-sub">${o.stale ? t('staleTag') : ''}${chinaDate(o.at)}</small>`
       }
       case 'used': {
         const u = v.used
         if (!u) return '<span class="cmp-muted">—</span>'
-        const src = { zhuanzhuan: '转转', xianyu: '闲鱼', kakaku: '価格.com', kamerastore: 'Kamerastore' }[u.source] ?? u.source
+        const src = u.source === 'zhuanzhuan' ? (shopLocaleZh() ? '转转' : 'Zhuanzhuan')
+          : u.source === 'xianyu' ? (shopLocaleZh() ? '闲鱼' : 'Xianyu')
+          : { kakaku: '価格.com', kamerastore: 'Kamerastore' }[u.source] ?? u.source
         return `<div class="cmp-val"><span>≈${price(u.cents)}</span>${mark}</div><small class="cmp-sub">${src}</small>`
       }
       case 'trend': {
@@ -329,9 +371,9 @@ export function createCompare({
         return `<div class="cmp-trend">${delta}${p.used ? '' : spark(p.trend)}</div>`
       }
       case 'tier':
-        return v.tier ? tierMark(v.tier) : '<span class="cmp-muted">未定级</span>'
+        return v.tier ? tierMark(v.tier) : `<span class="cmp-muted">${t('cmpUnrated')}</span>`
       case 'mount':
-        return `<span class="cmp-mount" data-mount="${v.mount}">${v.fixedLens ? '固定镜头' : v.mount + ' 卡口'}</span>`
+        return `<span class="cmp-mount" data-mount="${v.mount}">${mountLabel(v.mount, v.fixedLens)}</span>`
       case 'weight': {
         if (!v) return '<span class="cmp-muted">—</span>'
         const minW = Math.min(...row.raw.filter(n => typeof n === 'number'))
@@ -341,21 +383,25 @@ export function createCompare({
       }
       case 'date': {
         const p = v
-        if (!p.announced) return '<span class="cmp-muted">待核实</span>'
-        const text = (p.announcedBy ? '不晚于 ' : '') + dateLabel(p.announced)
+        if (!p.announced) return `<span class="cmp-muted">${t('dateUnknown')}</span>`
+        const text = p.announcedBy ? t('notLaterThan', { date: dateLabel(p.announced) }) : dateLabel(p.announced)
         return `<div class="cmp-val"><span>${text}</span>${mark}</div>`
       }
       case 'sale-date':
         return v.date ? `<span>${dateLabel(v.date)}</span>` : '<span class="cmp-muted">—</span>'
       case 'status':
         return v.discontinued
-          ? `<span class="cmp-status retired">已停产</span>`
-          : `<span class="cmp-status">在售 / 未标注停产</span>`
+          ? `<span class="cmp-status retired">${t('cmpRetired')}</span>`
+          : `<span class="cmp-status">${t('cmpOnSale')}</span>`
       case 'highlight':
         return `<p class="cmp-highlight">${v}</p>`
       default:
         return `<div class="cmp-val"><span>${v}</span>${mark}</div>`
     }
+  }
+
+  function shopLocaleZh() {
+    return document.documentElement.lang === 'zh-CN'
   }
 
   function renderPicker() {
@@ -380,36 +426,39 @@ export function createCompare({
       results.sort((a, b) => !a.date ? Number(!!b.date) : !b.date ? -1 : b.date.localeCompare(a.date))
     }
     const replacing = pickerSlot < state[state.mode].length ? find(state[state.mode][pickerSlot]) : null
-    const title = replacing ? `更换对比位 ${pickerSlot + 1}（当前：${nameOf(replacing)}）` : `添加${isCamera ? '机身' : '镜头'}到对比（${state[state.mode].length}/${MAX_COMPARE}）`
+    const title = replacing
+      ? t('cmpReplaceSlot', { n: pickerSlot + 1, name: nameOf(replacing) })
+      : t('cmpAddKindToCompare', { kind: t(isCamera ? 'kindCamera' : 'kindLens'), count: state[state.mode].length, max: MAX_COMPARE })
+    const countVars = { n: results.length, kind: t(isCamera ? 'kindCamera' : 'kindLens') }
     return `<div class="cmp-picker-backdrop" data-cmp="close-picker">
       <div class="cmp-picker" role="dialog" aria-modal="true" aria-label="${title}">
         <div class="cmp-picker-head">
           <h3>${title}</h3>
-          <button data-cmp="close-picker" aria-label="关闭">${icon('close')}</button>
+          <button data-cmp="close-picker" aria-label="${t('close')}">${icon('close')}</button>
         </div>
         <div class="cmp-picker-controls">
-          <label class="cmp-search">${icon('search')}<input type="search" data-cmp-input="query" value="${pickerQuery.replaceAll('"', '&quot;')}" placeholder="搜索品牌、型号、卡口或焦段…" autofocus></label>
-          <select data-cmp-select="brand" aria-label="按品牌筛选">
-            <option value="">全部品牌</option>
-            ${brands.map(b => `<option value="${b}" ${b === pickerBrand ? 'selected' : ''}>${b}</option>`).join('')}
+          <label class="cmp-search">${icon('search')}<input type="search" data-cmp-input="query" value="${pickerQuery.replaceAll('"', '&quot;')}" placeholder="${t('cmpSearchPickerPh')}" autofocus></label>
+          <select data-cmp-select="brand" aria-label="${t('cmpByBrandAria')}">
+            <option value="">${t('allBrands')}</option>
+            ${brands.map(b => `<option value="${b}" ${b === pickerBrand ? 'selected' : ''}>${brandName(b)}</option>`).join('')}
           </select>
           ${isCamera
-            ? `<select data-cmp-select="series" aria-label="按系列筛选" ${!pickerBrand ? 'disabled' : ''}>
-                <option value="">全部系列</option>
-                ${seriesList.map(s => `<option value="${s}" ${s === pickerSeries ? 'selected' : ''}>${s}</option>`).join('')}
+            ? `<select data-cmp-select="series" aria-label="${t('cmpBySeriesAria')}" ${!pickerBrand ? 'disabled' : ''}>
+                <option value="">${t('allSeries')}</option>
+                ${seriesList.map(s => `<option value="${s}" ${s === pickerSeries ? 'selected' : ''}>${seriesName(s)}</option>`).join('')}
               </select>`
-            : `<select data-cmp-select="mount" aria-label="按卡口筛选">
-                <option value="">全部卡口</option>
-                ${mounts.map(m => `<option value="${m}" ${m === pickerMount ? 'selected' : ''}>${m} 卡口</option>`).join('')}
+            : `<select data-cmp-select="mount" aria-label="${t('cmpByMountAria')}">
+                <option value="">${t('allMounts')}</option>
+                ${mounts.map(m => `<option value="${m}" ${m === pickerMount ? 'selected' : ''}>${mountLabel(m, false)}</option>`).join('')}
               </select>`}
         </div>
-        <div class="cmp-picker-meta">匹配 ${results.length} 款${isCamera ? '机身' : '镜头'}</div>
+        <div class="cmp-picker-meta">${t('cmpMatchCount', countVars)}</div>
         <div class="cmp-picker-list">
           ${results.slice(0, 80).map(p => {
             const chosen = selected.has(p.id)
             const sub = isCamera
-              ? `${p.brand} · ${p.mount} · ${p.format} · ${p.spec}`
-              : `${p.brand} · ${p.mount} · ${p.format} · ${p.focalLength} ${p.aperture}`
+              ? `${brandName(p.brand)} · ${p.mount} · ${formatName(p.format)} · ${specName(p.spec, true)}`
+              : `${brandName(p.brand)} · ${p.mount} · ${formatName(p.format)} · ${p.focalLength} ${p.aperture}`
             return `<button class="cmp-pick-item ${chosen ? 'chosen' : ''}" data-cmp-pick="${p.id}">
               <span class="cmp-pick-photo" data-mount="${p.mount}">${photo(p)}${corner(p)}</span>
               <span class="cmp-pick-info">
@@ -418,11 +467,11 @@ export function createCompare({
               </span>
               <span class="cmp-pick-right">
                 <b>${itemPrice(p)}</b>
-                <span class="cmp-pick-tag">${chosen ? '已选' : '选择'}</span>
+                <span class="cmp-pick-tag">${t(chosen ? 'cmpChosen' : 'cmpChoose')}</span>
               </span>
             </button>`
-          }).join('') || '<div class="cmp-picker-empty">没有找到匹配的器材</div>'}
-          ${results.length > 80 ? `<div class="cmp-picker-more">仅展示前 80 款，可输入关键词或筛选品牌/卡口缩小范围</div>` : ''}
+          }).join('') || `<div class="cmp-picker-empty">${t('cmpNoMatch')}</div>`}
+          ${results.length > 80 ? `<div class="cmp-picker-more">${t('cmpFirst80')}</div>` : ''}
         </div>
       </div>
     </div>`
@@ -435,37 +484,39 @@ export function createCompare({
     const slotCount = visibleSlotCount(items.length)
     const slots = Array.from({ length: slotCount }, (_, i) => items[i] ?? null)
     const canAddMore = items.length >= 2 && items.length < MAX_COMPARE
-    const rows = compareRows(items, isCamera)
+    const rows = localizeRows(compareRows(items, isCamera), items, isCamera)
     const visibleRows = diffOnly ? rows.filter(r => r.diff || r.kind === 'highlight') : rows
     const presets = PRESETS[state.mode].filter(pr => pr.ids.every(id => find(id)))
+    const kindWord = t(isCamera ? 'kindCamera' : 'kindLens')
+    const kindWordZh = t(isCamera ? 'cameraTab' : 'lensTab')
 
     const slotCards = slots.map((p, i) => {
       if (!p) {
         return `<div class="cmp-slot empty">
           <button class="cmp-add-card" data-cmp-slot="${i}">
             <span class="cmp-add-icon">${icon('plus')}</span>
-            <strong>${i === 0 ? `选择第 1 款${isCamera ? '机身' : '镜头'}` : `再选 1 款即可对比`}</strong>
-            <small>2–${MAX_COMPARE} 款均可对比</small>
+            <strong>${i === 0 ? t('cmpPickFirst', { kind: kindWord }) : t('cmpPickAnother')}</strong>
+            <small>${t('cmpRangeTip', { max: MAX_COMPARE })}</small>
           </button>
         </div>`
       }
-      const brandLabel = !p.camera ? `<span class="card-brand">${p.brand}</span>` : ''
-      const seriesLabel = p.camera || p.series !== p.mount ? `<span class="series-name">${p.series}</span>` : ''
+      const brandLabel = !p.camera ? `<span class="card-brand">${brandName(p.brand)}</span>` : ''
+      const seriesLabel = p.camera || p.series !== p.mount ? `<span class="series-name">${seriesName(p.series)}</span>` : ''
       return `<div class="cmp-slot filled" data-mount="${p.mount}" data-tier="${p.tier || ''}">
         <div class="cmp-card-top">
           <span class="series-label">${corner(p)}${brandLabel}${seriesLabel}</span>
           <div class="cmp-card-btns">
-            <button data-cmp-slot="${i}" title="更换此机型" aria-label="更换 ${nameOf(p)}">更换</button>
-            <button data-cmp-remove="${p.id}" title="移出对比" aria-label="移出 ${nameOf(p)}">${icon('close')}</button>
+            <button data-cmp-slot="${i}" title="${t('cmpReplaceBtn')}" aria-label="${t('cmpReplaceBtn')} ${nameOf(p)}">${t('cmpReplaceBtn')}</button>
+            <button data-cmp-remove="${p.id}" title="${t('cmpRemove')}" aria-label="${t('cmpRemove')} ${nameOf(p)}">${icon('close')}</button>
           </div>
         </div>
-        <button class="cmp-card-body" data-detail="${p.id}" aria-label="查看 ${nameOf(p)} 详情">
+        <button class="cmp-card-body" data-detail="${p.id}" aria-label="${t('viewItemAria', { name: nameOf(p) })}">
           <span class="cmp-photo" style="--scene:url('/assets/series/${p.scene}.webp')">${photo(p)}${tierMark(p.tier)}${newBadge(p)}</span>
           <h3>${cardName(p)}</h3>
         </button>
         <div class="cmp-card-foot">
           <strong>${itemPrice(p)}</strong>
-          ${p.fixedLens ? '<span class="cmp-fixed-tag">固定镜头</span>' : `<button class="cmp-kit-btn" data-kit="${p.id}">去搭配 ${icon('arrow')}</button>`}
+          ${p.fixedLens ? `<span class="cmp-fixed-tag">${t('fixedLens')}</span>` : `<button class="cmp-kit-btn" data-kit="${p.id}">${t('cmpGoKit')} ${icon('arrow')}</button>`}
         </div>
       </div>`
     }).join('')
@@ -485,46 +536,46 @@ export function createCompare({
         return `${groupHead}<tr class="${row.diff && items.length > 1 ? 'has-diff' : ''}"><th>${row.label}</th>${cells}</tr>`
       }).join('')
       tableHtml = `<div class="cmp-table-wrap">
-        <table class="cmp-table" aria-label="${isCamera ? '机身' : '镜头'}参数对比表">
+        <table class="cmp-table" aria-label="${t('cmpTableAria', { kind: kindWordZh })}">
           <colgroup><col class="cmp-col-label">${slots.map(() => '<col class="cmp-col-item">').join('')}</colgroup>
-          <tbody>${bodyRows || `<tr><td colspan="${slotCount + 1}" class="cmp-no-diff">所选机型在此筛选下没有差异项</td></tr>`}</tbody>
+          <tbody>${bodyRows || `<tr><td colspan="${slotCount + 1}" class="cmp-no-diff">${t('cmpNoDiff')}</td></tr>`}</tbody>
         </table>
       </div>`
     } else {
       tableHtml = `<div class="cmp-empty-guide">
-        <p>选择 <strong>2–${MAX_COMPARE} 款${isCamera ? '机身' : '镜头'}</strong>即可开始对比，也可以直接在器材库卡片右上角点选对比按钮加入。</p>
-        ${presets.length ? `<div class="cmp-presets"><span>快捷对比：</span>${presets.map((pr, idx) =>
-          `<button data-cmp-preset="${idx}">${pr.label}</button>`).join('')}</div>` : ''}
+        <p>${t('cmpEmptyGuide', { max: MAX_COMPARE, kind: kindWord })}</p>
+        ${presets.length ? `<div class="cmp-presets"><span>${t('cmpQuickPresets')}</span>${presets.map((pr, idx) =>
+          `<button data-cmp-preset="${idx}">${t(pr.key)}</button>`).join('')}</div>` : ''}
       </div>`
     }
 
     const cornerHtml = items.length === 0
-      ? `<span>选择 2–${MAX_COMPARE} 款</span><small>满 2 款即可对比</small>`
+      ? `<span>${t('cmpSelectCount', { max: MAX_COMPARE })}</span><small>${t('cmpFull2Tip')}</small>`
       : items.length === 1
-        ? `<span>已选 1 / ${MAX_COMPARE}</span><small>再选 1 款开始对比</small>`
-        : `<span>对比中 · ${items.length} 款</span>
-          ${canAddMore ? `<button class="cmp-corner-add" data-cmp-slot="${items.length}">${icon('plus')}再加一款</button>` : ''}
-          <small>绿标为同项更优</small>`
+        ? `<span>${t('cmpSelected1', { max: MAX_COMPARE })}</span><small>${t('cmpSelect1More')}</small>`
+        : `<span>${t('cmpComparing', { n: items.length })}</span>
+          ${canAddMore ? `<button class="cmp-corner-add" data-cmp-slot="${items.length}">${icon('plus')}${t('cmpAddOneMore')}</button>` : ''}
+          <small>${t('cmpGreenTip')}</small>`
 
     root.innerHTML = `<div class="wrap cmp-page">
       <div class="cmp-head">
         <div>
-          <h2>器材对比 <small>选 2 款即可对比，最多支持 ${MAX_COMPARE} 款机身或镜头</small></h2>
+          <h2>${t('cmpHeadTitle')} <small>${t('cmpHeadSub', { max: MAX_COMPARE })}</small></h2>
         </div>
         <div class="cmp-head-tools">
-          <div class="cmp-mode" role="tablist" aria-label="对比品类">
-            <button role="tab" aria-selected="${isCamera}" class="${isCamera ? 'active' : ''}" data-cmp-mode="camera">${icon('camera')}机身对比<b>${state.camera.length}/${MAX_COMPARE}</b></button>
-            <button role="tab" aria-selected="${!isCamera}" class="${!isCamera ? 'active' : ''}" data-cmp-mode="lens">${icon('lens')}镜头对比<b>${state.lens.length}/${MAX_COMPARE}</b></button>
+          <div class="cmp-mode" role="tablist" aria-label="${t('cmpCompareKindAria')}">
+            <button role="tab" aria-selected="${isCamera}" class="${isCamera ? 'active' : ''}" data-cmp-mode="camera">${icon('camera')}${t('cmpCameraMode')}<b>${state.camera.length}/${MAX_COMPARE}</b></button>
+            <button role="tab" aria-selected="${!isCamera}" class="${!isCamera ? 'active' : ''}" data-cmp-mode="lens">${icon('lens')}${t('cmpLensMode')}<b>${state.lens.length}/${MAX_COMPARE}</b></button>
           </div>
-          ${canAddMore ? `<button class="cmp-add-more" data-cmp-slot="${items.length}">${icon('plus')}添加${isCamera ? '机身' : '镜头'}（${items.length}/${MAX_COMPARE}）</button>` : ''}
+          ${canAddMore ? `<button class="cmp-add-more" data-cmp-slot="${items.length}">${icon('plus')}${t('cmpAddKindToCompare', { kind: kindWord, count: items.length, max: MAX_COMPARE })}</button>` : ''}
           <label class="cmp-diff-toggle" ${items.length < 2 ? 'hidden' : ''}>
-            <input type="checkbox" data-cmp-diff ${diffOnly ? 'checked' : ''}>仅看差异项
+            <input type="checkbox" data-cmp-diff ${diffOnly ? 'checked' : ''}>${t('cmpOnlyDiff')}
           </label>
-          ${items.length ? `<button class="cmp-clear" data-cmp="clear">清空</button>` : ''}
+          ${items.length ? `<button class="cmp-clear" data-cmp="clear">${t('cmpClear')}</button>` : ''}
         </div>
       </div>
-      ${items.length && presets.length ? `<div class="cmp-presets inline"><span>热门方案：</span>${presets.map((pr, idx) =>
-        `<button data-cmp-preset="${idx}">${pr.label}</button>`).join('')}</div>` : ''}
+      ${items.length && presets.length ? `<div class="cmp-presets inline"><span>${t('cmpHotPlans')}</span>${presets.map((pr, idx) =>
+        `<button data-cmp-preset="${idx}">${t(pr.key)}</button>`).join('')}</div>` : ''}
       <div class="cmp-board" style="--cols:${slotCount}">
         <div class="cmp-slots-row">
           <div class="cmp-corner-cell">${cornerHtml}</div>
@@ -625,33 +676,35 @@ export function createCompare({
 
   return {
     summary,
+    relabel: render,
     has: id => state.camera.includes(id) || state.lens.includes(id),
     toggle(p) {
       if (!p) return
       const bucket = p.camera ? 'camera' : 'lens'
+      const kind = t(p.camera ? 'kindCamera' : 'kindLens')
       if (state[bucket].includes(p.id)) {
         state = removeCompareItem(state, p.id, p.camera)
         saveState()
         render()
-        notify(`已移出${p.camera ? '机身' : '镜头'}对比`)
+        notify(t('cmpRemovedToast', { kind }))
         return false
       }
       const res = addCompareItem(state, p)
       if (!res.added && res.reason === 'full') {
-        notify(`最多支持同时对比 ${MAX_COMPARE} 款${p.camera ? '机身' : '镜头'}，请先移出再添加`)
+        notify(t('cmpFullToast', { max: MAX_COMPARE, kind }))
         return false
       }
       state = res.state
       saveState()
       render()
-      notify(`已加入对比（${state[bucket].length}/${MAX_COMPARE}）`)
+      notify(t('cmpAddedToast', { n: state[bucket].length, max: MAX_COMPARE }))
       return true
     },
     add(p) {
       if (!p) return
       const res = addCompareItem(state, p)
       if (!res.added && res.reason === 'full') {
-        notify(`最多支持同时对比 ${MAX_COMPARE} 款${p.camera ? '机身' : '镜头'}，可点击任一机型「更换」`)
+        notify(t('cmpFullShort', { max: MAX_COMPARE, kind: t(p.camera ? 'kindCamera' : 'kindLens') }))
       } else {
         state = res.state
         saveState()
@@ -663,7 +716,7 @@ export function createCompare({
         const res = addCompareItem(state, p)
         if (!res.added && res.reason === 'full') {
           state = { ...state, mode: p.camera ? 'camera' : 'lens' }
-          notify(`对比栏已满 ${MAX_COMPARE} 款，可点击「更换」替换`)
+          notify(t('cmpBarFull', { max: MAX_COMPARE }))
         } else {
           state = res.state
         }

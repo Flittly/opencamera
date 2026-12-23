@@ -1,4 +1,5 @@
 import { kitTier } from './tiers.js'
+import { t, applyStatic, brandName, seriesName, mountLabel } from './i18n.js'
 
 export const nodeSize={width:218,height:228}
 const {width:W,height:H}=nodeSize
@@ -63,27 +64,28 @@ function curve(a,b,vertical){
 }
 export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKit,detail,notify,match,search}){
   const $=s=>root.querySelector(s)
-  const control=(cmd,label,pic,text='')=>`<button data-cmd="${cmd}" title="${label}" aria-label="${label}">${icon(pic)}${text}</button>`
+  const control=(cmd,key,pic,textKey='')=>`<button data-cmd="${cmd}" data-i18n-title="${key}" data-i18n-aria="${key}" title="${t(key)}" aria-label="${t(key)}">${icon(pic)}${textKey?`<span data-i18n="${textKey}">${t(textKey)}</span>`:''}</button>`
   root.innerHTML=`<aside class="shelf">
-    <div class="shelfTitle">添加器材 ${control('hide','收起器材','close')}</div>
-    <div class="types"><button data-kind="body">${icon('camera')}机身</button><button data-kind="lens">${icon('lens')}镜头</button></div>
-    <div class="shelfSelect"><select aria-label="品牌"></select><select aria-label="系列"></select></div>
+    <div class="shelfTitle"><span data-i18n="stAddGear">${t('stAddGear')}</span> ${control('hide','stCollapseGear','close')}</div>
+    <div class="types"><button data-kind="body">${icon('camera')}<span data-i18n="cameraTab">${t('cameraTab')}</span></button><button data-kind="lens">${icon('lens')}<span data-i18n="lensTab">${t('lensTab')}</span></button></div>
+    <div class="shelfSelect"><select aria-label="${t('brandAria')}" data-i18n-aria="stSelectBrandAria"></select><select aria-label="${t('seriesAria')}" data-i18n-aria="stSelectSeriesAria"></select></div>
     <div class="shelfMounts"></div><div class="inventory"></div>
     </aside>
-    <button class="scrim" aria-label="关闭器材栏" data-cmd="hide"></button>
+    <button class="scrim" aria-label="${t('stCloseShelf')}" data-i18n-aria="stCloseShelf" data-cmd="hide"></button>
     <div class="work">
       <div class="bar">
-        ${control('show','添加器材','plus','添加器材')}
-        <h2>搭配画板</h2><small class="count"></small>
-        <div class="commands">${control('undo','撤销','undo')}${control('redo','重做','redo')}${control('arrange','自动排列','arrange','自动排列')}</div>
+        ${control('show','stAddGear','plus','stAddGear')}
+        <h2 data-i18n="stBoard">${t('stBoard')}</h2><small class="count"></small>
+        <div class="commands">${control('undo','stUndo','undo')}${control('redo','stRedo','redo')}${control('arrange','stArrange','arrange','stArrange')}</div>
       </div>
-      <div class="canvas" aria-label="器材画板">
+      <div class="canvas" aria-label="${t('stCanvasAria')}" data-i18n-aria="stCanvasAria">
         <div class="world"><svg class="wires" aria-hidden="true"></svg><div class="nodes"></div></div>
         <div class="hint" role="status"></div>
-        <div class="zoom">${control('out','缩小','minus')}<button data-cmd="reset" title="恢复 100%">100%</button>${control('in','放大','plus')}${control('fit','适应画板','focus')}</div>
+        <div class="zoom">${control('out','stZoomOut','minus')}<button data-cmd="reset" title="${t('stResetZoom')}" data-i18n-title="stResetZoom">100%</button>${control('in','stZoomIn','plus')}${control('fit','stFit','focus')}</div>
       </div>
       <div class="bill" aria-live="polite"></div>
     </div>`
+  applyStatic(root)
   const canvas=$('.canvas'),world=$('.world'),nodes=$('.nodes'),wires=$('.wires')
   const [brand,series]=root.querySelectorAll('.shelfSelect select')
   brand.onchange=()=>{series.value='';mount='';inventory()}
@@ -137,39 +139,42 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
   }
   function inventory(){
     const pool=list.filter(p=>!p.fixedLens&&p.camera===(kind==='body')&&match(p,search.value))
-    options(brand,pool,'brand','全部品牌')
+    options(brand,pool,'brand',t('allBrands'),(a,b)=>brandName(a).localeCompare(brandName(b)))
+    // Brand <option> display names localized while values stay canonical brand keys:
+    for(const opt of [...brand.options]) if(opt.value) opt.textContent=brandName(opt.value)
     const branded=pool.filter(p=>!brand.value||brand.value===p.brand)
     series.disabled=!brand.value
     const order=kind==='body'?(a,b)=>(branded.find(p=>p.series===a).seriesOrder??1e9)-(branded.find(p=>p.series===b).seriesOrder??1e9)
       || a.localeCompare(b,'zh-CN',{numeric:true}):null
-    options(series,brand.value?branded:[],'series','全部系列',order)
+    options(series,brand.value?branded:[],'series',t('allSeries'),order)
+    for(const opt of [...series.options]) if(opt.value) opt.textContent=seriesName(opt.value)
     const family=branded.filter(p=>!series.value||series.value===p.series)
     const mounts=new Set(family.map(p=>p.mount))
     if(!mounts.has(mount))mount=''
     root.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('chosen',b.dataset.kind===kind))
-    $('.shelfMounts').innerHTML=['',...mounts].map(m=>`<button data-filter="${m}" data-mount="${m}" aria-pressed="${m===mount}">${m||'全部'}</button>`).join('')
+    $('.shelfMounts').innerHTML=['',...mounts].map(m=>`<button data-filter="${m}" data-mount="${m}" aria-pressed="${m===mount}">${m?m:t('allMountShort')}</button>`).join('')
     $('.inventory').innerHTML=family.filter(p=>!mount||p.mount===mount).map(p=>{
       const on=node(p.id)
-      const label=(on?'定位 ':'添加 ')+nameOf(p)
+      const label=(on?t('stLocate'):t('stAdd'))+nameOf(p)
       return `<div class="item" draggable="true" data-item="${p.id}" data-mount="${p.mount}">
         ${studioCard(p,'stock')}
         <button class="add ${on?'added':''}" aria-label="${label}" title="${label}" data-add="${p.id}">${icon(on?'check':'plus')}</button></div>`
-    }).join('')||'<p>没有匹配的器材</p>'
+    }).join('')||`<p>${t('stNoMatch')}</p>`
   }
   function bill(){
     const {links,active}=graph
-    $('.count').textContent=graph.nodes.length+' 件器材 · '+links.length+' 组搭配'
-    const hint='套装合计'
+    $('.count').textContent=t('stCount',{nodes:graph.nodes.length,links:links.length})
+    const hint=t('stKitTotal')
     if(!links.length){
-      $('.bill').innerHTML='<small>连接机身和镜头后查看套装价格</small>'
+      $('.bill').innerHTML=`<small>${t('stConnectHint')}</small>`
       return
     }
     const kit=kitQuote(...links[active].map(find))
-    $('.bill').innerHTML=`<div class="pairName"><small>当前搭配 · ${hint}</small>
-      <select aria-label="切换搭配">${links.map(([c,l],i)=>`<option value="${i}" ${i===active?'selected':''}>${find(c).model} ＋ ${find(l).brand} ${find(l).model}</option>`).join('')}</select></div>
+    $('.bill').innerHTML=`<div class="pairName"><small>${t('stCurrentPair',{hint})}</small>
+      <select aria-label="${t('stSwitchPairAria')}">${links.map(([c,l],i)=>`<option value="${i}" ${i===active?'selected':''}>${find(c).model}${t('kitNameJoin')}${brandName(find(l).brand)} ${find(l).model}</option>`).join('')}</select></div>
       <div class="totals">${kit.rows.map(row=>`<span>${shop(row.source)}<strong>${price(row.total)}</strong></span>`).join('')}</div>
-      <button class="make-kit">${icon('cards')}生成套装卡</button>
-      ${control('unlink','断开当前连线','unlink')}`
+      <button class="make-kit">${icon('cards')}${t('stMakeKit')}</button>
+      ${control('unlink','stUnlink','unlink')}`
     $('.bill select').onchange=e=>selectLink(Number(e.target.value))
     $('.make-kit').onclick=()=>showKit(kit)
   }
@@ -195,7 +200,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
       el.classList.toggle('source',pending===n.id)
       el.classList.toggle('target',!!pending&&!!pairing(find(pending),find(n.id)))
     }
-    $('.hint').textContent=pending?'选择兼容的'+(find(pending).camera?'镜头':'机身')+' · 点击空白处取消':graph.nodes.length?'拖动节点 · 连接同色端口搭配':'从器材栏添加机身或镜头'
+    $('.hint').textContent=pending?t('stPickCompat',{kind:t(find(pending).camera?'lensTab':'cameraTab')}):graph.nodes.length?t('stDragHint'):t('stStartHint')
     $('.hint').classList.toggle('connecting',!!pending)
   }
   function selectLink(i){
@@ -214,8 +219,8 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
       const {x,y}=screenPoint(n,vertical)
       return `<div class="node ${p.camera?'camera':'lens'}" data-node="${n.id}" data-mount="${p.mount}" style="left:${x}px;top:${y}px">
         ${studioCard(p,'piece')}
-        <button class="remove" data-remove-node="${p.id}" aria-label="移除 ${nameOf(p)}">${icon('close')}</button>
-        <button class="port" data-port="${n.id}" title="点击或拖动连线" aria-label="连接 ${nameOf(p)}"></button>
+        <button class="remove" data-remove-node="${p.id}" aria-label="${t('stRemove',{name:nameOf(p)})}">${icon('close')}</button>
+        <button class="port" data-port="${n.id}" title="${t('stPortTitle')}" aria-label="${t('stPortAria',{name:nameOf(p)})}"></button>
       </div>`
     }).join('')
     $('[data-cmd="undo"]').disabled=!undo.length
@@ -297,7 +302,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
     }
     const link=pairing(find(pending),find(id))
     if(!link){
-      notify(find(pending).camera===find(id).camera?'请选择一台机身和一支镜头':'卡口或画幅不匹配')
+      notify(t(find(pending).camera===find(id).camera?'stNeedBodyLens':'stIncompatible'))
       pending=''
       highlight()
       lines()
@@ -434,6 +439,7 @@ export function createStudio({root,icon,price,shop,nameOf,find,studioCard,showKi
   return {
     add,has:id=>!!node(id),
     enter(){actions.hide();draw();inventory();fit()},
+    relabel(){applyStatic(root);if(graph){draw();bill();inventory();fit()}},
     search(){
       actions.show()
       brand.value=series.value=''

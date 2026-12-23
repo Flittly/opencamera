@@ -23,7 +23,11 @@ nav button.active:after{width:28px}
 .search input::placeholder{color:#90949d}
 .search:focus-within{box-shadow:0 0 0 1px #b0b6be}
 kbd{font:13px/19px Arial;text-align:center;width:19px;border:1px solid #dddfe3;border-radius:5px;color:#92969c}
-.saved{margin-left:30px;color:#22252a;gap:9px}
+.saved{margin-left:22px;color:#22252a;gap:9px}
+.lang-switch{position:relative;display:flex;align-items:center;margin-left:20px}
+.lang-switch select{height:32px;border:1px solid #dfe2e6;border-radius:8px;background:#fff;color:#22252a;font-size:13px;padding:0 24px 0 9px;cursor:pointer;appearance:none;outline:none}
+.lang-switch select:focus{box-shadow:0 0 0 1px #b0b6be}
+.lang-switch:after{content:'▾';position:absolute;right:8px;pointer-events:none;font-size:11px;color:#6b7078}
 .hero{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;margin-top:28px;height:clamp(248px,21vw,316px);border-radius:22px;padding:0 5.2%;background:#eff5fa}
 .hero:before,.hero:after{content:'';position:absolute;inset:0;z-index:-1}
 .hero:before{background:url(/assets/hero.png) 100% 54% / 89% auto no-repeat}
@@ -286,7 +290,8 @@ output{position:absolute;top:0;pointer-events:none;padding:9px 15px;font-size:12
  .logo{font-size:21px}
  .logo img{width:32px}
  nav{margin-left:28px;gap:20px}
- .saved{margin-left:18px}
+ .saved{margin-left:14px}
+ .lang-switch{margin-left:12px}
  .search{width:180px}
  .hero{height:224px;padding:0 4%}
  .hero p{font-size:14px}
@@ -299,7 +304,8 @@ output{position:absolute;top:0;pointer-events:none;padding:9px 15px;font-size:12
  .head{height:auto;flex-wrap:wrap;justify-content:space-between;padding:14px 0 0;gap:10px}
  .saved,nav button{height:41px;font-size:14px}
  nav{order:3;margin:0;height:42px;gap:25px}
- .search{order:4;width:44%;height:32px}
+ .lang-switch{order:4;margin-left:auto}
+ .search{order:5;width:44%;height:32px}
  .hero{height:192px;margin-top:18px;border-radius:16px}
  .hero h1{font-size:27px}
  .hero p{font-size:12px;margin:9px 0 20px}

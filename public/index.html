@@ -12,56 +12,64 @@
 <body>
 <header><div class="wrap head">
   <a class="logo" href="/"><img src="/assets/logo.svg?v=2" alt="">OpenCamera</a>
-  <nav><button data-page="home" class="active">器材库</button><button data-page="rank">降价榜</button><button data-action="kit">搭配室</button><button data-action="compare">对比<span class="nav-count" hidden></span></button></nav>
-  <label class="search"><i data-icon="search"></i><input type="search" placeholder="搜索机身、镜头" aria-label="搜索机身、镜头"><kbd>/</kbd></label>
-  <button class="saved" data-page="saved"><i data-icon="heart"></i>我的收藏</button>
+  <nav>
+    <button data-page="home" class="active"><span data-i18n="navHome">器材库</span></button>
+    <button data-page="rank"><span data-i18n="navRank">降价榜</span></button>
+    <button data-action="kit"><span data-i18n="navKit">搭配室</span></button>
+    <button data-action="compare"><span data-i18n="navCompare">对比</span><span class="nav-count" hidden></span></button>
+  </nav>
+  <label class="search"><i data-icon="search"></i><input type="search" placeholder="搜索机身、镜头" aria-label="搜索机身、镜头" data-i18n-ph="searchPh" data-i18n-aria="searchAria"><kbd>/</kbd></label>
+  <label class="lang-switch"><select id="lang" aria-label="语言" data-i18n-aria="langLabel">
+    <option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option>
+  </select></label>
+  <button class="saved" data-page="saved"><i data-icon="heart"></i><span data-i18n="saved">我的收藏</span></button>
 </div></header>
 <main class="wrap">
   <section class="hero">
-    <h1>找到你的理想搭配</h1>
-    <p>自由组合机身与镜头<span>，</span><wbr>追踪淘宝、京东价格走势</p>
-    <button class="primary" data-action="kit">开始搭配 <i data-icon="arrow"></i></button>
+    <h1 data-i18n="heroTitle">找到你的理想搭配</h1>
+    <p><span data-i18n="heroSubA">自由组合机身与镜头</span><span data-i18n="heroComma">，</span><wbr><span data-i18n="heroSubB">追踪淘宝、京东价格走势</span></p>
+    <button class="primary" data-action="kit"><span data-i18n="startKit">开始搭配</span> <i data-icon="arrow"></i></button>
     <button class="shot" data-detail="xt5"><i data-icon="focus"></i> FUJIFILM X-T5</button>
   </section>
   <section id="catalog">
     <div id="pageTitle" hidden></div>
     <div class="toolbar">
       <div class="tabs">
-        <button class="active" data-type="camera"><i data-icon="camera"></i>机身</button>
-        <button data-type="lens"><i data-icon="lens"></i>镜头</button>
+        <button class="active" data-type="camera"><i data-icon="camera"></i><span data-i18n="cameraTab">机身</span></button>
+        <button data-type="lens"><i data-icon="lens"></i><span data-i18n="lensTab">镜头</span></button>
       </div>
       <div class="tools">
         <span id="status"></span>
-        <button id="filters" data-action="filter"><i data-icon="filter"></i>筛选</button>
-        <label class="sort"><select id="sort" aria-label="排序">
-          <option value="default">综合推荐</option><option value="cheap">价格升序</option><option value="costly">价格降序</option><option value="drop">降幅最大</option>
-          <option value="newest">上市最新</option><option value="oldest">上市最早</option>
+        <button id="filters" data-action="filter"><i data-icon="filter"></i><span data-i18n="filterBtn">筛选</span></button>
+        <label class="sort"><select id="sort" aria-label="排序" data-i18n-aria="sortAria">
+          <option value="default" data-i18n="sortDefault">综合推荐</option><option value="cheap" data-i18n="sortCheap">价格升序</option><option value="costly" data-i18n="sortCostly">价格降序</option><option value="drop" data-i18n="sortDrop">降幅最大</option>
+          <option value="newest" data-i18n="sortNewest">上市最新</option><option value="oldest" data-i18n="sortOldest">上市最早</option>
         </select><i data-icon="down"></i></label>
       </div>
     </div>
-    <div class="brands" id="brands" role="group" aria-label="品牌"></div>
-    <div class="mounts" id="mounts" role="group" aria-label="卡口"></div>
-    <div id="series" role="group" aria-label="系列"></div>
+    <div class="brands" id="brands" role="group" aria-label="品牌" data-i18n-aria="brandAria"></div>
+    <div class="mounts" id="mounts" role="group" aria-label="卡口" data-i18n-aria="mountAria"></div>
+    <div id="series" role="group" aria-label="系列" data-i18n-aria="seriesAria"></div>
     <div class="catalogMeta">
       <div class="catalogCount">
         <span id="resultCount" role="status"></span>
-        <button data-action="tiers" aria-haspopup="dialog"><i data-icon="cards"></i>卡牌等级</button>
+        <button data-action="tiers" aria-haspopup="dialog"><i data-icon="cards"></i><span data-i18n="tiersBtn">卡牌等级</span></button>
       </div>
       <div id="archive">
-        <label class="sort"><select id="era" aria-label="机型年代">
-          <option value="">全部年代</option><option value="new">近半年发布</option><option value="recent">2021 年起</option>
-          <option value="history">2020 年及以前</option><option value="early">2015 年及以前</option>
+        <label class="sort"><select id="era" aria-label="机型年代" data-i18n-aria="eraAria">
+          <option value="" data-i18n="eraAll">全部年代</option><option value="new" data-i18n="eraNew">近半年发布</option><option value="recent" data-i18n="eraRecent">2021 年起</option>
+          <option value="history" data-i18n="eraHistory">2020 年及以前</option><option value="early" data-i18n="eraEarly">2015 年及以前</option>
         </select><i data-icon="down"></i></label>
-        <label><input type="checkbox" id="retired">已确认停产</label>
+        <label><input type="checkbox" id="retired"><span data-i18n="retired">已确认停产</span></label>
       </div>
     </div>
     <div id="criteria"></div>
     <div id="grid" aria-live="polite"></div>
-    <button id="more" data-action="more" hidden>加载更多</button>
+    <button id="more" data-action="more" data-i18n="more" hidden>加载更多</button>
   </section>
 </main>
-<section id="studio" aria-label="搭配室" hidden></section>
-<section id="compare" aria-label="器材对比" hidden></section>
+<section id="studio" aria-label="搭配室" data-i18n-aria="navKit" hidden></section>
+<section id="compare" aria-label="器材对比" data-i18n-aria="cmpHeadTitle" hidden></section>
 <dialog id="modal" aria-labelledby="title"></dialog>
 <div id="toast" role="status"></div>
 </body>

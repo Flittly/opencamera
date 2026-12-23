@@ -1,4 +1,6 @@
 import { kitTiers } from './tiers.js'
+import { t, kitTierName, formatName, kindName, specName, brandName, seriesName, mountLabel, getLang } from './i18n.js'
+import { highlightText } from './highlights.js'
 
 // Render the preview and the downloadable PNG from exactly the same pixels.
 const palettes = {
@@ -45,9 +47,10 @@ export async function kitImages(kit,{price,nameOf,shops}) {
     ctx.fillStyle=color
     ctx.fill()
   }
+  const extraFont=getLang()==='ja'?'"Hiragino Sans","Yu Gothic",':getLang()==='ko'?'"Malgun Gothic",':''
   function text(value,x,y,size,weight=400,color=ink,align='left',width=W) {
     ctx.fillStyle=color
-    ctx.font=weight+' '+size+'px Arial,"PingFang SC","Microsoft YaHei",sans-serif'
+    ctx.font=weight+' '+size+'px Arial,'+extraFont+'"PingFang SC","Microsoft YaHei",sans-serif'
     ctx.textAlign=align
     ctx.textBaseline='middle'
     ctx.fillText(value,x,y,width)
@@ -128,7 +131,7 @@ export async function kitImages(kit,{price,nameOf,shops}) {
     ctx.shadowColor='#080e2099'
     ctx.shadowBlur=8
     text('OpenCamera',63,41,18,700,'white')
-    text(back?'搭配详情':'摄影套装',194,42,13,600,'white')
+    text(back?t('kcBackHeader'):t('kcFrontHeader'),194,42,13,600,'white')
     ctx.shadowBlur=0
 
     // Inlaid pennant, with one to four facets according to the price band.
@@ -137,7 +140,7 @@ export async function kitImages(kit,{price,nameOf,shops}) {
     ctx.fill(flag)
     ctx.fillStyle=dark
     ctx.fill(new Path2D('M330 8H396V64L363 76L330 64Z'))
-    text(tier?.name??'待定级',363,36,19,700,light,'center',57)
+    text(kitTierName(tier?.name),363,36,19,700,light,'center',57)
     const count=kitTiers.indexOf(tier)+1
     for(let i=0;i<count;i++)diamond(363+(i-(count-1)/2)*11,57,4,light)
     if(!tier)box(350,56,26,1,0,light)
@@ -147,9 +150,9 @@ export async function kitImages(kit,{price,nameOf,shops}) {
     box(10,424,W-20,105,19,gradient(0,424,0,105,['#fff',tint+'b0']))
     box(28,424,376,1,0,gradient(28,0,376,0,[light,metal,light]))
     diamond(216,424,6,metal)
-    text(best?'套装总价 · '+shops[best.source]:'套装总价',30,451,14,600,dark)
+    text(best?t('kcTotal')+' · '+shops[best.source]:t('kcTotal'),30,451,14,600,dark)
     text(price(best?.total),28,489,best?36:26,700,ink,'left',238)
-    text('报价快照',402,470,13,600,muted,'right')
+    text(t('kcSnapshot'),402,470,13,600,muted,'right')
     text(date,402,491,13,400,muted,'right')
     box(166,521,100,1,0,gradient(166,0,100,0,[light,metal,light]))
     diamond(216,521,6,dark)
@@ -167,10 +170,10 @@ export async function kitImages(kit,{price,nameOf,shops}) {
     text('+',216,185,20,500,dark,'center')
     for(const [p,y] of [[body,289],[lens,364]]){
       box(28,y-13,48,26,7,tint)
-      text(p.camera?'机身':'镜头',52,y,13,700,dark,'center')
+      text(p.camera?t('kcBody'):t('kcLens'),52,y,13,700,dark,'center')
       model(p,88,y,21,315)
-      const lensMeta=p.series===p.mount?p.brand:p.brand+' · '+p.series
-      const facts=p.camera?[p.mount+' 卡口',p.format,p.spec]:[lensMeta,p.focalLength,p.aperture]
+      const lensMeta=p.series===p.mount?brandName(p.brand):brandName(p.brand)+' · '+seriesName(p.series)
+      const facts=p.camera?[mountLabel(p.mount,p.fixedLens),formatName(p.format),specName(p.spec,true)]:[lensMeta,p.focalLength,p.aperture]
       text(facts.join('   ·   '),88,y+28,14,400,muted,'left',315)
     }
     footer()
@@ -181,13 +184,13 @@ export async function kitImages(kit,{price,nameOf,shops}) {
       box(27,y-20,66,58,10,tint)
       product(img,60,y+9,60,46)
       model(p,104,y,17,299)
-      const lensMeta=p.series===p.mount?p.brand:p.brand+' · '+p.series
-      const facts=p.camera?[p.series,p.format,p.spec]:[lensMeta,p.focalLength,p.aperture]
-      text([p.mount+' 卡口',...facts].join(' · '),104,y+25,13,500,dark,'left',298)
-      text(p.highlight,29,y+58,14,400,ink,'left',374)
+      const lensMeta=p.series===p.mount?brandName(p.brand):brandName(p.brand)+' · '+seriesName(p.series)
+      const facts=p.camera?[seriesName(p.series),formatName(p.format),specName(p.spec,true)]:[lensMeta,p.focalLength,p.aperture]
+      text([mountLabel(p.mount,false),...facts].join(' · '),104,y+25,13,500,dark,'left',298)
+      text(highlightText(p),29,y+58,14,400,ink,'left',374)
     }
     const cols=[42,198,294,390]
-    const headings=['平台','机身','镜头','套装合计']
+    const headings=[t('kcPlatform'),t('kcBody'),t('kcLens'),t('kcTotalCol')]
     headings.forEach((v,i)=>text(v,cols[i],311,13,500,muted,i?'right':'left'))
     rows.forEach((row,i)=>{
       const y=346+i*40
