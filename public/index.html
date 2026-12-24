@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/compare.css">
   <link rel="stylesheet" href="/tiers.css">
+  <link rel="stylesheet" href="/guide.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -17,6 +18,7 @@
     <button data-page="rank"><span data-i18n="navRank">降价榜</span></button>
     <button data-action="kit"><span data-i18n="navKit">搭配室</span></button>
     <button data-action="compare"><span data-i18n="navCompare">对比</span><span class="nav-count" hidden></span></button>
+    <button data-page="guide"><span data-i18n="navGuide">科普</span></button>
   </nav>
   <label class="search"><i data-icon="search"></i><input type="search" placeholder="搜索机身、镜头" aria-label="搜索机身、镜头" data-i18n-ph="searchPh" data-i18n-aria="searchAria"><kbd>/</kbd></label>
   <label class="lang-switch"><select id="lang" aria-label="语言" data-i18n-aria="langLabel">
@@ -70,6 +72,7 @@
 </main>
 <section id="studio" aria-label="搭配室" data-i18n-aria="navKit" hidden></section>
 <section id="compare" aria-label="器材对比" data-i18n-aria="cmpHeadTitle" hidden></section>
+<section id="guide" aria-label="品牌科普" data-i18n-aria="navGuide" hidden></section>
 <dialog id="modal" aria-labelledby="title"></dialog>
 <div id="toast" role="status"></div>
 </body>

@@ -1,5 +1,6 @@
 import { createStudio } from './studio.js'
 import { createCompare } from './compare.js'
+import { createGuide } from './guide.js'
 import { priceTier, tierRanges, kitTiers } from './tiers.js'
 import { kitImages } from './kit-card.js'
 import { t, applyStatic, setLang, onLangChange, getLang, brandName, seriesName, formatName, kindName, specName, mountLabel as mountText, shopLabel, kitTierName } from './i18n.js'
@@ -51,7 +52,7 @@ function resetFilters(){
 let products=[],page='home',camera=true,brand='',mount='',filters={},timer,collector=null,newWindow=null
 let saved = new Set(JSON.parse(localStorage.getItem('oc:saved')||'[]'))
 const flipped = new Set()
-let studio, compare, modalState = null
+let studio, compare, guide, modalState = null
 const mountLabel = p=>mountText(p.mount, p.fixedLens)
 const corner = p=>`<span class="mount" title="${mountLabel(p)}" aria-label="${mountLabel(p)}">${p.fixedLens?t('fixedShort'):p.mount}</span>`
 const price = n=> n ? '¥'+(n/100).toLocaleString('zh-CN',{maximumFractionDigits:2}) : t('noQuote')
@@ -155,10 +156,19 @@ async function load() {
         onChange:updateCompareBadge
       })
     }
+    if(!guide){
+      guide=createGuide({
+        root:$('#guide'),nameOf,price,itemPrice,photo,find,detail,notify,
+        toggleCompare:p=>compare?.toggle(p),compareHas:id=>!!compare?.has(id),
+        goCatalog:openCatalogFromGuide,navigate:openGuide
+      })
+    }
     studio.refresh(products)
     compare.refresh(products)
+    guide.refresh(products)
     if(location.hash==='#studio'&&page!=='studio')return openStudio()
     if(location.hash==='#compare'&&page!=='compare')return openCompare()
+    if((location.hash==='#guide'||location.hash.startsWith('#guide/'))&&(page!=='guide'||guide.hash()!==location.hash))return openGuide(location.hash)
     render()
   } catch {
     $('#status').textContent=t('loadFailed')
@@ -304,13 +314,44 @@ function openCompare(p) {
   compare.enter(p)
   window.scrollTo(0,0)
 }
-window.addEventListener('popstate',()=>{
-  if(!studio)return
-  dialog.close()
+function openGuide(hash='#guide') {
+  if(!guide)return
+  if(dialog.open)dialog.close()
+  const target=hash||'#guide'
+  if(location.hash!==target)window.history.pushState(null,'',target)
+  page='guide'
+  search.value=''
+  render()
+  guide.open(target)
+  if(target.split('/').filter(Boolean).length<2)window.scrollTo(0,0)
+}
+function openCatalogFromGuide(brandZh,seriesNameStr,isCamera) {
+  if(dialog.open)dialog.close()
+  page='home'
+  camera=!!isCamera
+  search.value=''
+  resetFilters()
+  brand=brandZh||''
+  series=seriesNameStr||''
+  sort.value='default'
+  limit=batch
+  if(location.hash)window.history.pushState(null,'',location.pathname+location.search)
+  render()
+  window.scrollTo(0,0)
+}
+const syncFromHash=()=>{
+  if(!studio||!guide)return
   if(location.hash==='#studio')openStudio()
   else if(location.hash==='#compare')openCompare()
-  else {page='home';search.value='';render()}
-})
+  else if(location.hash==='#guide'||location.hash.startsWith('#guide/')){
+    if(page!=='guide'||guide.hash()!==location.hash)openGuide(location.hash)
+  } else if(page!=='home'||location.hash) {
+    if(dialog.open)dialog.close()
+    page='home';search.value='';render()
+  }
+}
+window.addEventListener('popstate',syncFromHash)
+window.addEventListener('hashchange',syncFromHash)
 function filterChipLabel(k,v) {
   if(k==='max')return '≤ '+price(v)
   if(k==='tier')return t('tierChip',{t:v})
@@ -323,14 +364,16 @@ function filterChipLabel(k,v) {
 function render() {
   const editing=page==='studio'
   const comparing=page==='compare'
-  $('main').hidden=editing||comparing
+  const guiding=page==='guide'
+  $('main').hidden=editing||comparing||guiding
   $('#studio').hidden=!editing
   $('#compare').hidden=!comparing
+  $('#guide').hidden=!guiding
   document.body.classList.toggle('editing',editing)
   $('nav [data-action="kit"]').classList.toggle('active',editing)
   $('nav [data-action="compare"]').classList.toggle('active',comparing)
   $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page))
-  if(editing||comparing)return
+  if(editing||comparing||guiding)return
   const home=page==='home'
   $('.hero').hidden=!home || !!search.value
   $('#pageTitle').hidden=home
@@ -622,6 +665,7 @@ onLangChange(()=>{
   render()
   studio?.relabel()
   compare?.relabel()
+  guide?.relabel()
   updateCollectorStatus()
   if(newWindow)era.title=t('eraTitle',{start:newWindow.start,today:newWindow.today})
   refreshModal()
@@ -664,8 +708,11 @@ document.addEventListener('click',e=>{
     localStorage.setItem('oc:saved',JSON.stringify([...saved]))
     if(dialog.open)btn.outerHTML=favorite(find(d.save))
     else notify(saved.has(d.save)?t('favAdded'):t('favRemoved'))
+  } else if(d.page==='guide') {
+    openGuide('#guide')
+    return
   } else if(d.page) {
-    if(page==='studio'||page==='compare')window.history.pushState(null,'',location.pathname+location.search)
+    if(page==='studio'||page==='compare'||page==='guide')window.history.pushState(null,'',location.pathname+location.search)
     page=d.page
     search.value=brand=''
     camera=page!=='saved'||!saved.size||products.some(p=>p.camera&&saved.has(p.id))
@@ -694,6 +741,7 @@ document.addEventListener('click',e=>{
 search.oninput=()=>{
   if(page==='studio')return studio.search()
   if(page==='compare')return compare.search()
+  if(page==='guide'&&search.value)window.history.pushState(null,'',location.pathname+location.search)
   limit=batch
   resetFilters()
   brand=''
@@ -706,7 +754,7 @@ search.oninput=()=>{
 }
 sort.onchange=era.onchange=retired.onchange=()=>{limit=batch;render()}
 document.addEventListener('keydown',e=>{
-  if(e.key==='/'&&!dialog.open&&document.activeElement!==search){
+  if(e.key==='/'&&!dialog.open&&!e.target.closest('input,textarea,select,[contenteditable]')){
     e.preventDefault()
     search.focus()
   }

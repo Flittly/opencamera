@@ -138,7 +138,7 @@ createServer(async (req,res)=>{
       return json({now,offers:store.history(id,days,now,true)})
     }
     const file = path==='/'?'/index.html':path
-    if (!/^\/(index\.html|style\.css|studio\.css|compare\.(js|css)|app\.js|studio\.js|kit-card\.js|i18n\.js|highlights\.js|tiers\.(js|css)|assets\/[a-z0-9]+\.(jpg|png|svg)|assets\/series\/[a-z0-9-]+\.webp)$/.test(file)) {
+    if (!/^\/(index\.html|style\.css|studio\.css|compare\.(js|css)|app\.js|studio\.js|kit-card\.js|i18n\.js|highlights\.js|tiers\.(js|css)|guide\.css|guide(?:-data(?:-[abc])?|-tips)?\.js|assets\/[a-z0-9]+\.(jpg|png|svg)|assets\/series\/[a-z0-9-]+\.webp|assets\/brands\/[a-z0-9-]+\.(svg|png))$/.test(file)) {
       return json({},404)
     }
     const content = await readFile('public'+file)

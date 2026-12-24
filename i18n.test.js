@@ -47,7 +47,7 @@ test('persisted language is restored from localStorage while fresh visitors defa
 })
 
 test('every literal t() key used by the UI resolves in all 4 languages without Chinese leaking into en/ko', () => {
-  const files = ['app.js', 'studio.js', 'compare.js', 'kit-card.js']
+  const files = ['app.js', 'studio.js', 'compare.js', 'kit-card.js', 'guide.js']
   const keys = new Set()
   for (const file of files) {
     const src = readFileSync(new URL('./public/' + file, import.meta.url), 'utf8')
