@@ -44,6 +44,32 @@
 
 첫 조회는 시작할 때 비동기로 하고 브라우저는 매분 화면을 새로 고칩니다. 서버는 30분마다 가격이 없는 바디를 확인하고 국내 결과와 해외 결과를 각각 `data/used.sqlite`에 따로 저장합니다. 국내 결과는 24시간 동안 유효하고 해외 결과는 매일 갱신하며 네트워크 장애 때는 최대 7일까지 다시 쓸 수 있습니다. 어느 쪽에도 유효한 값이 없으면 **가격 정보 없음**으로 표시합니다. 중고 참고가는 정렬과 예산 필터에는 반영하지만 타오바오·징둥 가격 추이, 가격 하락 목록, 가격 등급, 세트 합계에서는 빼서 계산합니다. 어느 쇼핑몰에서든 유효한 가격이 다시 수집되면 중고 참고가는 곧바로 숨깁니다.
 
+## 기능 미리보기
+
+아래 스크린샷은 **한국어** 인터페이스 화면으로, 저장소에 포함된 실제 가격 스냅샷(`price-snapshot.json`)을 사용해 1440×1000 데스크톱 뷰포트에서 캡처했습니다.
+
+<table>
+    <tr>
+      <td align="center" width="50%"><strong>기기 목록</strong><br><img src="docs/screenshots/catalog-ko.jpg" alt="기기 목록" width="100%"></td>
+      <td align="center" width="50%"><strong>가격 하락순</strong><br><img src="docs/screenshots/rank-ko.jpg" alt="가격 하락순" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>조합실</strong><br><img src="docs/screenshots/studio-ko.jpg" alt="조합실" width="100%"></td>
+      <td align="center" width="50%"><strong>비교</strong><br><img src="docs/screenshots/compare-ko.jpg" alt="비교" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>가이드 · 브랜드 목록</strong><br><img src="docs/screenshots/guide-ko.jpg" alt="가이드 · 브랜드 목록" width="100%"></td>
+      <td align="center" width="50%"><strong>가이드 · 모델 트리</strong><br><img src="docs/screenshots/guide-brand-ko.jpg" alt="가이드 · 모델 트리" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>찜한 제품</strong><br><img src="docs/screenshots/saved-ko.jpg" alt="찜한 제품" width="100%"></td>
+      <td align="center" width="50%"><strong>기기 상세 및 가격 추이</strong><br><img src="docs/screenshots/detail-ko.jpg" alt="기기 상세 및 가격 추이" width="100%"></td>
+    </tr>
+  </table>
+
+- **가격 하락순**은 현재 유효 견적을 7일 전의 동일 기준 견적과 비교해 가격이 내린 기기를 보여줍니다. 가격 이력이 7일 미만으로 쌓였거나 하락 모델이 없을 때는 가상의 견적이나 추이를 만들지 않고 실제 빈 상태를 그대로 표시합니다.
+- 가이드의 탐색 메뉴, 탭, 트리/타임라인 조작, 모델 정보는 선택한 표시 언어를 따릅니다. 장문 브랜드 해설 본문은 현재 중국어 원고이며, 중국어 외 UI에서는 이를 설명하는 안내 문구가 표시됩니다.
+
 ## 시작하기
 
 Node.js 24.14 이상의 24.x 버전을 사용하세요. 내장 SQLite를 쓰므로 따로 설치할 패키지가 없습니다.

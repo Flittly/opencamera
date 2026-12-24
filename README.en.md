@@ -44,6 +44,32 @@ If you have an authorized Xianyu data provider, set `XIANYU_FEED_URL` to an HTTP
 
 The first query runs asynchronously at startup, and the browser refreshes every minute. The server checks unpriced bodies every half hour and stores domestic and overseas results separately in `data/used.sqlite`. Domestic results are valid for 24 hours, overseas results update daily and can be reused for at most 7 days during network outages. When no valid data exists, the card shows **No quote**. Used prices participate in sorting and budget filtering, but are excluded from Taobao/JD price history, the Price Drops list, price tiers and kit totals. Any valid marketplace quote immediately replaces the used price.
 
+## Feature overview
+
+The screenshots below show the **English** interface, captured at a 1440×1000 desktop viewport using the real price snapshot bundled in this repository (`price-snapshot.json`).
+
+<table>
+    <tr>
+      <td align="center" width="50%"><strong>Catalog</strong><br><img src="docs/screenshots/catalog-en.jpg" alt="Catalog" width="100%"></td>
+      <td align="center" width="50%"><strong>Price Drops</strong><br><img src="docs/screenshots/rank-en.jpg" alt="Price Drops" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>Kit Builder</strong><br><img src="docs/screenshots/studio-en.jpg" alt="Kit Builder" width="100%"></td>
+      <td align="center" width="50%"><strong>Compare</strong><br><img src="docs/screenshots/compare-en.jpg" alt="Compare" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>Guide · Brand directory</strong><br><img src="docs/screenshots/guide-en.jpg" alt="Guide · Brand directory" width="100%"></td>
+      <td align="center" width="50%"><strong>Guide · Model tree</strong><br><img src="docs/screenshots/guide-brand-en.jpg" alt="Guide · Model tree" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>Saved</strong><br><img src="docs/screenshots/saved-en.jpg" alt="Saved" width="100%"></td>
+      <td align="center" width="50%"><strong>Item details & price history</strong><br><img src="docs/screenshots/detail-en.jpg" alt="Item details & price history" width="100%"></td>
+    </tr>
+  </table>
+
+- **Price Drops** filters models whose current valid quote is lower than the comparable quote from 7 days ago. Until at least 7 days of quote history have accumulated (or when nothing has dropped), it shows the real empty state rather than generating simulated quotes or trends.
+- Guide navigation, tabs, tree/timeline controls and model metadata follow the selected UI language. Long-form brand articles are currently written in Chinese; non-Chinese interfaces display a short in-page notice explaining this.
+
 ## Quick start
 
 Use Node.js 24.14 or a later 24.x release. SQLite is built in, so there are no third-party dependencies to install.

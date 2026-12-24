@@ -433,7 +433,7 @@ function render() {
   const empty=page==='saved'&&!saved.size?t('emptySaved'):t('emptyMatch')
   $('#grid').innerHTML=list.slice(0,limit).map(card).join('')||`<div class="empty">${empty}
     ${other?'<button data-type="'+(camera?'lens':'camera')+'">'+t('viewOtherType',{kind:t(camera?'lensTab':'cameraTab')})+'</button>':''}
-    <button data-page="home">'+t('browseAll')+'</button></div>`
+    <button data-page="home">${t('browseAll')}</button></div>`
 }
 function show(title,content,style='',from,p) {
   const wasOpen=dialog.open,scrollTop=dialog.scrollTop

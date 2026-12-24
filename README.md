@@ -44,6 +44,32 @@ New 以北京时间当天为终点，向前推 6 个日历月，月末取目标�
 
 首次启动异步查询，浏览器每分钟刷新。服务端每半小时检查缺价机身，国内和海外结果分开存入 `data/used.sqlite`。国内有效期 24 小时，海外每天更新，网络异常时最多沿用 7 天。均无有效数据时显示「暂无报价」。二手价参与排序和预算筛选，排除在淘宝、京东历史走势、降价榜、卡牌等级及套装合计之外。任一平台恢复有效报价即隐藏二手价。
 
+## 功能预览
+
+以下截图对应**简体中文**界面，使用仓库自带的真实价格快照（`price-snapshot.json`）在 1440×1000 桌面视口下实拍，展示顶栏各功能入口与详情弹窗。
+
+<table>
+    <tr>
+      <td align="center" width="50%"><strong>器材库</strong><br><img src="docs/screenshots/catalog-zh.jpg" alt="器材库" width="100%"></td>
+      <td align="center" width="50%"><strong>降价榜</strong><br><img src="docs/screenshots/rank-zh.jpg" alt="降价榜" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>搭配室</strong><br><img src="docs/screenshots/studio-zh.jpg" alt="搭配室" width="100%"></td>
+      <td align="center" width="50%"><strong>对比</strong><br><img src="docs/screenshots/compare-zh.jpg" alt="对比" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>科普 · 品牌指南</strong><br><img src="docs/screenshots/guide-zh.jpg" alt="科普 · 品牌指南" width="100%"></td>
+      <td align="center" width="50%"><strong>科普 · 型号树状图</strong><br><img src="docs/screenshots/guide-brand-zh.jpg" alt="科普 · 型号树状图" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>我的收藏</strong><br><img src="docs/screenshots/saved-zh.jpg" alt="我的收藏" width="100%"></td>
+      <td align="center" width="50%"><strong>器材详情与价格走势</strong><br><img src="docs/screenshots/detail-zh.jpg" alt="器材详情与价格走势" width="100%"></td>
+    </tr>
+  </table>
+
+- 「降价榜」按近 7 天报价变化筛选（当前有效报价对比 7 天前同口径报价）。当报价历史累计未满 7 天或暂无降价型号时，页面如实显示空状态，不生成模拟报价或模拟走势。
+- 科普页的四语界面标签（导航、栏目、树状图/时间线按钮、规格与型号信息）会随语言切换；品牌长文介绍正文目前为中文原创稿，非中文界面下会显示相应说明条。
+
 ## 快速开始
 
 使用 Node.js 24.14 或更新的 24.x 版本。项目使用内置 SQLite，无需安装第三方依赖。

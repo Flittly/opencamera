@@ -44,6 +44,32 @@
 
 初回の問い合わせは起動時に非同期で行われ、ブラウザーは 1 分ごとに表示を更新します。サーバーは 30 分ごとに未価格のボディを確認し、国内結果と海外結果を別々に `data/used.sqlite` に保存します。国内の有効期間は 24 時間、海外は毎日更新され、通信障害時は最大 7 日間使い回されます。どちらにも有効なデータがない場合は「価格情報なし」と表示します。中古参考価格は並び替えと予算絞り込みには使われますが、タオバオ・京東の価格推移、値下がりランキング、価格帯ランク、セット合計からは除外されます。いずれかのサイトで有効な価格が取得できると、中古参考価格はすぐ非表示になります。
 
+## 機能プレビュー
+
+以下のスクリーンショットは**日本語**インターフェースの画面で、リポジトリ同梱の実価格スナップショット（`price-snapshot.json`）を使い、1440×1000 のデスクトップ表示で撮影しています。
+
+<table>
+    <tr>
+      <td align="center" width="50%"><strong>機材一覧</strong><br><img src="docs/screenshots/catalog-ja.jpg" alt="機材一覧" width="100%"></td>
+      <td align="center" width="50%"><strong>値下がりランキング</strong><br><img src="docs/screenshots/rank-ja.jpg" alt="値下がりランキング" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>組み合わせ室</strong><br><img src="docs/screenshots/studio-ja.jpg" alt="組み合わせ室" width="100%"></td>
+      <td align="center" width="50%"><strong>比較</strong><br><img src="docs/screenshots/compare-ja.jpg" alt="比較" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>ガイド · ブランド一覧</strong><br><img src="docs/screenshots/guide-ja.jpg" alt="ガイド · ブランド一覧" width="100%"></td>
+      <td align="center" width="50%"><strong>ガイド · モデルツリー</strong><br><img src="docs/screenshots/guide-brand-ja.jpg" alt="ガイド · モデルツリー" width="100%"></td>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><strong>お気に入り</strong><br><img src="docs/screenshots/saved-ja.jpg" alt="お気に入り" width="100%"></td>
+      <td align="center" width="50%"><strong>機材詳細と価格推移</strong><br><img src="docs/screenshots/detail-ja.jpg" alt="機材詳細と価格推移" width="100%"></td>
+    </tr>
+  </table>
+
+- 「値下がりランキング」は、現在の有効な参考価格と7日前の同条件の価格を比較して値下がりしたモデルを表示します。価格履歴の蓄積が7日未満の期間や値下がり対象がない場合は、架空の価格や推移を生成せず、実際の空状態をそのまま表示します。
+- ガイドのナビゲーション、タブ、ツリー／タイムライン操作、モデル情報は表示言語に切り替わります。長文のブランド解説本文は現在中国語稿のため、非中国語のUIではその旨の案内文を表示します。
+
 ## 起動方法
 
 Node.js 24.14 以降の 24.x を使用してください。組み込みの SQLite を利用するため、外部パッケージのインストールは不要です。
